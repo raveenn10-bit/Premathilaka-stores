@@ -13,3 +13,6 @@ export function gtinOk(code: string) {
   const sum = d.reverse().reduce((a, n, i) => a + n * (i % 2 ? 1 : 3), 0);
   return (10 - (sum % 10)) % 10 === check;
 }
+
+/** A smaller file of our own photos for narrower screens. Photos the shop uploads come in one size. */
+export const heroSet = (k: string) => (/\/shop\/hero\/[\w-]+\.webp$/.test(k) ? `${mediaUrl(k).replace(".webp", "-1280.webp")} 1280w, ${mediaUrl(k)} 1920w` : undefined);

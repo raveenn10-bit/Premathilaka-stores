@@ -1,0 +1,44 @@
+// The shop front at every width we support: banners, mobile bar, motion, keyboard, language and visibility.
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? "playwright");
+const BASE = process.env.BASE, bad = [], ok = (v, m) => { if (!v) bad.push(m); };
+let ck = ""; const api = async (p, body) => { const r = await fetch(`${BASE}/api${p}`, { method: "POST", headers: { "content-type": "application/json", origin: BASE, cookie: ck, "x-branch-id": "br_1" }, body: JSON.stringify(body) }), s = r.headers.get("set-cookie"); if (s) ck = s.split(";")[0]; if (!r.ok) throw new Error(`${p} ${await r.text()}`); return r.json(); };
+await api("/auth/setup", { token: process.env.SETUP_TOKEN, name: "Owner", username: "owner", password: "a-long-test-password" });
+for (const [name, cat, price] of [["Test Loaf", "cat_bakery", 22000], ["Test Yoghurt", "cat_dairy", 9000]]) { const { id } = await api("/products", { name, category_id: cat, retail_cents: price, pack_size: "1", min_stock_milli: 0, uom: "unit", quick_add: true }); await api(`/products/${id}/review`, { decision: "approve" }); await api(`/products/${id}/visibility`, { is_active: true, show_on_web: true, show_price_on_web: true, is_featured: true }); }
+const b = await chromium.launch(), slide = "[aria-roledescription=carousel]", on = (p) => p.locator(`${slide} button[aria-current=true]`).getAttribute("aria-label");
+const open = async (o = {}) => { const c = await b.newContext({ serviceWorkers: "block", ...o }), p = await c.newPage(); p.on("pageerror", (e) => bad.push(`script error: ${e.message}`)); p.on("response", (r) => r.status() === 404 && bad.push(`missing file: ${r.url()}`)); return p; };
+
+for (const w of [360, 390, 430, 768, 1024, 1440]) {
+  const p = await open({ viewport: { width: w, height: 844 }, reducedMotion: "no-preference" }); await p.goto(BASE, { waitUntil: "load" });
+  ok((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${w}: page scrolls sideways`);
+  const src = await p.locator(`${slide} img`).first().evaluate((e) => e.currentSrc); ok(w < 768 ? src.includes("/hero-m/") : !src.includes("/hero-m/"), `${w}: wrong hero photo ${src}`);
+  ok((await p.locator("nav.fixed").isVisible()) === w < 1024, `${w}: bottom bar`);
+  if (w === 1440) { const h = (await p.locator(slide).boundingBox()).height; ok(h >= 420 && h <= 520, `hero is ${h}px high at 1440`); }
+  // Nothing may stay hidden after scrolling, and nothing waiting below is ever invisible.
+  await p.waitForTimeout(1500); ok(!(await p.evaluate(() => [...document.querySelectorAll("main article, main h2, main [data-reveal], main [data-stagger] > *")].some((e) => +getComputedStyle(e).opacity < 0.25 && !e.closest("[data-hero]")))), `${w}: something is invisible before scrolling`);
+  await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 400) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } }); await p.waitForTimeout(900);
+  const pale = await p.evaluate(() => [...document.querySelectorAll("main article, main h2, main [data-reveal], main [data-stagger] > *")].filter((e) => !e.closest("[data-hero]") && +getComputedStyle(e).opacity < 0.99).length); ok(!pale, `${w}: ${pale} things stayed pale after scrolling`);
+  if (w < 1024) { const gap = await p.evaluate(() => { scrollTo(0, document.body.scrollHeight); const f = document.querySelector("footer p:last-child").getBoundingClientRect(), n = document.querySelector("nav.fixed").getBoundingClientRect(); return n.top - f.bottom; }); ok(gap >= 0, `${w}: bottom bar covers the footer`); }
+  await p.context().close();
+}
+{ // Hero controls: buttons, keyboard, pause
+  const p = await open({ viewport: { width: 1280, height: 800 } }); await p.goto(BASE, { waitUntil: "networkidle" }); await p.click(`${slide} button[aria-label='Pause slides']`); await p.click(`${slide} button[aria-label='Next slide']`); ok((await on(p)).startsWith("2:"), "next button"); await p.keyboard.press("ArrowRight"); ok((await on(p)).startsWith("3:"), "arrow key"); await p.click(`${slide} button[aria-label='Previous slide']`); ok((await on(p)).startsWith("2:"), "previous button"); await p.waitForTimeout(7200); ok((await on(p)).startsWith("2:"), "pause does not hold the slide"); ok((await p.locator(`${slide} h1, ${slide} h2`).count()) === 5, "five slides with real headings");
+  ok((await p.locator(`${slide} [data-s=wait] a`).first().evaluate((e) => !!e.closest("[inert]"))), "hidden slides can be focused");
+  await p.click(`${slide} button[aria-label='Play slides']`); await p.waitForTimeout(7200); ok((await on(p)).startsWith("3:"), "play does not move the slides"); await p.context().close(); }
+{ // Less motion: no autoplay, nothing moved
+  const p = await open({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }); await p.goto(BASE, { waitUntil: "networkidle" }); await p.waitForTimeout(7500); ok((await on(p)).startsWith("1:"), "slides move under reduced motion"); ok(!(await p.evaluate(() => [...document.querySelectorAll("main article, main h2")].some((e) => !e.closest("[data-hero]") && getComputedStyle(e).opacity !== "1"))), "pale content under reduced motion"); await p.context().close(); }
+{ // No JavaScript: the page is still complete
+  const p = await open({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false }); await p.goto(BASE, { waitUntil: "load" }); ok(await p.locator(`${slide} h1`).isVisible(), "no-JS: headline missing"); ok(await p.locator("main article").first().isVisible(), "no-JS: products missing"); await p.click("footer summary >> nth=1"); ok(await p.locator("footer details[open] a").first().isVisible(), "no-JS: footer does not open"); await p.context().close(); }
+{ // Phone bar, swipe, cart, Sinhala
+  const p = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await p.goto(BASE, { waitUntil: "networkidle" }); const bar = p.locator("nav.fixed");
+  ok((await bar.locator("a,button").allInnerTexts()).map((x) => x.trim().split("\n").pop()).join() === "Home,Categories,Search,Cart,Account", `bar items: ${await bar.locator("a,button").allInnerTexts()}`);
+  ok((await bar.locator("a,button").evaluateAll((l) => l.every((e) => e.offsetHeight >= 44 && e.offsetWidth >= 44))), "bar targets are small"); ok((await bar.locator("[aria-current=page]").innerText()).includes("Home"), "Home is not marked");
+  await p.evaluate(() => { const e = document.querySelector("[aria-roledescription=carousel]"), t = (x) => new Touch({ identifier: 1, target: e, clientX: x, clientY: 200 }); e.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [t(300)], changedTouches: [t(300)] })); e.dispatchEvent(new TouchEvent("touchend", { bubbles: true, changedTouches: [t(120)] })); }); await p.waitForTimeout(200); ok((await on(p)).startsWith("2:"), "swipe");
+  await bar.getByText("Categories").click(); ok((await p.locator("[role=dialog] a[href*='category=']").count()) >= 15, "category sheet is short"); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await bar.getByText("Search").click(); await p.locator("[role=dialog] input").fill("loaf"); await p.waitForSelector("[role=dialog] >> text=Test Loaf"); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  const card = p.locator("main article", { hasText: "Test Loaf" }).first(); await card.locator("button[aria-label^='Add to cart']").click(); await card.locator("button[aria-label*='One more'], button[aria-label*='more' i]").first().click(); ok((await bar.locator("[data-cart]").getAttribute("aria-label")) === "Cart (2)", `badge: ${await bar.locator("[data-cart]").getAttribute("aria-label")}`);
+  await bar.locator("[data-cart]").click(); await p.waitForSelector("[role=dialog] >> text=Rs. 440.00"); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await p.goto(`${BASE}/checkout`, { waitUntil: "networkidle" }); ok(await p.getByText("We do not deliver").first().isVisible(), "pickup notice missing");
+  await p.context().addCookies([{ name: "lang", value: "si", url: BASE }]); await p.goto(BASE, { waitUntil: "networkidle" }); ok((await bar.innerText()).includes("වර්ග"), "bar is not in Sinhala"); ok((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, "Sinhala page scrolls sideways"); await p.context().close(); }
+{ const p = await open({ viewport: { width: 390, height: 844 } }); await p.goto(`${BASE}/services`, { waitUntil: "load" }); ok(await p.getByText("Only at our shop").first().isVisible(), "counter-only notice missing"); ok(await p.getByText("What is on your receipt").isVisible(), "receipt note missing"); await p.context().close(); }
+await b.close(); console.log(bad.length ? `PROBLEMS\n${[...new Set(bad)].join("\n")}` : "storefront passed"); process.exit(bad.length ? 1 : 0);

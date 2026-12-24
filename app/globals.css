@@ -18,8 +18,8 @@
 }
 /* The customer website has its own palette and type. Set on the root so drawers and dialogs, which render outside the page, match. The till and admin keep theirs. */
 :root:has(.site) {
-  --paper: #ffffff; --card: #ffffff; --sunk: #f2f6ee; --ink: #0f241a; --soft: #55655b; --line: #e0e8da;
-  --brand: #0b5a33; --brand-ink: #ffffff; --brand-soft: #e7f3df; --deep: #06281a; --turmeric: #fdb515; --turmeric-ink: #1b1500; --chili: #c22f17; --chili-soft: #fdeae5; --fresh: #4ca52a;
+  --paper: #ffffff; --card: #ffffff; --sunk: #f3f5ed; --ink: #0f241a; --soft: #55655b; --line: #e1e6d8;
+  --brand: #105b39; --brand-ink: #ffffff; --brand-soft: #e8f1e1; --deep: #092d20; --turmeric: #ffb914; --turmeric-ink: #1b1500; --chili: #c22f17; --chili-soft: #fdeae5; --fresh: #4ca52a;
   --wrap: 1360px; --ff-sans: "Jakarta", "Noto Sans Sinhala Variable", system-ui, sans-serif; --ff-display: "Jakarta", "Noto Sans Sinhala Variable", system-ui, sans-serif;
 }
 :root:has(.site) :focus-visible { outline-color: var(--fresh); }
@@ -86,30 +86,23 @@
 @keyframes pop { from { transform: scale(1.7); } }
 @keyframes tick { from { transform: translateY(90%); opacity: 0; } }
 @keyframes float { 50% { transform: translateY(-16px) rotate(1.2deg); } }
-@keyframes drift { 0% { transform: translate3d(0, -12vh, 0) rotate(0); opacity: 0; } 12%, 80% { opacity: 1; } 100% { transform: translate3d(-9vw, 78vh, 0) rotate(300deg); opacity: 0; } }
 @keyframes fill { from { transform: scaleX(0); } }
-@keyframes marquee { to { transform: translateX(-50%); } }
-@keyframes shine { to { transform: translateX(320%) skewX(-18deg); } }
 .pop { animation: pop 0.25s ease-out; }
 .tick { animation: tick 0.18s ease-out; }
-/* Stage: one slide is on, the rest wait below or leave above. Only transform and opacity move. */
-.st-cut { opacity: 0; transform: translateY(46%) rotate(-11deg) scale(0.82); transition: transform 0.9s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.5s; }
-.st-cut[data-s="on"] { opacity: 1; transform: none; }
-.st-cut[data-s="off"] { transform: translateY(-36%) rotate(9deg) scale(0.88); }
-.st-word { opacity: 0; transform: translateX(9%); transition: transform 1s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.6s; }
-.st-word[data-s="on"] { opacity: 0.12; transform: none; }
-.st-word[data-s="off"] { transform: translateX(-9%); }
-.st-bg { opacity: 0; transition: opacity 0.9s; }
-.st-bg[data-s="on"] { opacity: 1; }
-.st-text { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
-.st-text[data-s="on"] { opacity: 1; visibility: visible; transition: opacity 0.4s 0.15s; }
-.st-text > * { transform: translateY(22px); transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1); }
-.st-text[data-s="on"] > * { transform: none; }
-.st-text[data-s="on"] > :nth-child(2) { transition-delay: 0.07s; } .st-text[data-s="on"] > :nth-child(3) { transition-delay: 0.14s; }
-.leaf { animation: drift linear infinite; will-change: transform; }
-.rv { opacity: 0; transform: translateY(56px) scale(0.94); }
-.rv.rv-h { transform: translateX(-48px); }
-.rv-in { transition: opacity 0.6s ease-out, transform 0.85s cubic-bezier(0.18, 1.1, 0.3, 1) !important; transition-delay: calc(var(--i, 0) * 75ms) !important; }
+/* Hero: the slide that leaves stays underneath while the next one fades in over it. */
+.hs-photo { opacity: 0; z-index: 0; transform: scale(1.05); }
+.hs-photo[data-s="off"] { opacity: 1; z-index: 1; transform: none; }
+.hs-photo[data-s="on"] { opacity: 1; z-index: 2; transform: none; transition: opacity 0.45s ease-out, transform 1.1s cubic-bezier(0.2, 0.8, 0.25, 1); }
+.hs-wash { opacity: 0; z-index: 3; transition: opacity 0.4s; }
+.hs-wash[data-s="on"] { opacity: 1; }
+.hs-text { opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0s 0.15s; }
+.hs-text[data-s="on"] { opacity: 1; visibility: visible; transition: opacity 0.35s 0.05s; }
+.hs-text > * { translate: 0 16px; transition: translate 0.4s cubic-bezier(0.2, 0.8, 0.25, 1); }
+.hs-text[data-s="on"] > * { translate: 0 0; }
+.hs-text[data-s="on"] > :nth-child(2) { transition-delay: 0.05s; } .hs-text[data-s="on"] > :nth-child(3) { transition-delay: 0.1s; }
+.fold > summary { list-style: none; } .fold > summary::-webkit-details-marker { display: none; }
+.fold[open] > summary svg { rotate: 180deg; }
+.fold[open] > :not(summary) { animation: rise 0.25s ease-out; }
 /* A thin gold line across the top that fills as the page is read. */
 .read-bar { display: none; }
 @supports (animation-timeline: scroll()) { @media (prefers-reduced-motion: no-preference) { .read-bar { display: block; position: fixed; inset: 0 0 auto; height: 3px; z-index: 45; background: linear-gradient(90deg, var(--fresh), var(--turmeric)); transform-origin: left; transform: scaleX(0); animation: read linear both; animation-timeline: scroll(); } } }
@@ -135,8 +128,6 @@
 .menu-in > li { animation: row-in 0.3s ease-out backwards; }
 .menu-in > li:nth-child(2) { animation-delay: 0.04s; } .menu-in > li:nth-child(3) { animation-delay: 0.08s; } .menu-in > li:nth-child(4) { animation-delay: 0.12s; } .menu-in > li:nth-child(5) { animation-delay: 0.16s; }
 .tile-in > li { animation: card-in 0.42s cubic-bezier(0.18, 1.05, 0.3, 1) backwards; animation-delay: calc(min(var(--i, 0), 17) * 28ms); }
-.later { content-visibility: auto; contain-intrinsic-size: auto 480px; }
-@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) { [data-drift] { animation: parallax linear both; animation-timeline: view(); } @keyframes parallax { from { transform: scale(1.1) translateY(-3%); } to { transform: scale(1.1) translateY(3%); } } } }
 .wa-pulse::before, .wa-pulse::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: #1fa855; animation: wa-pulse 2.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite; }
 .wa-pulse::after { animation-delay: 1.2s; }
 @keyframes wa-pulse { 0% { transform: scale(1); opacity: 0.55; } 80%, 100% { transform: scale(1.75); opacity: 0; } }
@@ -146,6 +137,7 @@
 @keyframes scanline { from { top: 12%; } to { top: 88%; } }
 .scan-hit { animation: scanhit 0.5s ease-out; }
 @keyframes scanhit { from { background: rgb(76 165 42 / 0.55); border-color: #7be05a; } }
+.site main { overflow-x: clip; }
 .page-in { animation: rise 0.28s ease-out; }
 .print-root { display: none; }
 @media print {

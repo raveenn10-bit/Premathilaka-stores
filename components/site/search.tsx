@@ -10,7 +10,7 @@ import { useShop } from "./cart";
 import { Price, productName } from "./product";
 import { Sheet } from "./sheet";
 
-export interface Cat { slug: string; name: string }
+export interface Cat { slug: string; name: string; img?: string | null }
 interface Found { products: ShopProduct[]; categories: { slug: string; name: string; name_si: string | null }[]; brands: string[] }
 function useSuggest(q: string) {
   const [r, set] = useState<Found | null>(null);

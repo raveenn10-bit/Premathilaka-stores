@@ -27,3 +27,13 @@ A lit stage in the shop's own logo colours. The owner asked for a hero like Pain
 - **Speed:** pictures and fonts come straight from Cloudflare with cache headers, cards use 340px photos, home data is kept for 20 seconds.
 - **Goods without a price:** name, pack, photo and an "Ask for price" WhatsApp button (`shopShowcase`). Goods whose name could not be read stay hidden. Turn it off under Admin > Website.
 - **Phones:** shelves scroll sideways. Bottom bar and footer as before.
+
+## Customer website (third version, client's master prompt)
+
+This replaces the stage, leaves and marquee described above.
+
+- **Colour:** Forest `#092D20`, Brand `#105B39`, Gold `#FFB914` with dark text, Ivory `#F3F5ED`, white pages.
+- **Slider:** five wide photos, 380–520 px high, with real headings beside them. On phones the photo sits above the words. Previous, next, dots, pause, arrow keys and swipe. The old photo stays until the new one has faded in.
+- **Phone bar:** Home, Categories, Search, Cart, Account. WhatsApp is the round button above it.
+- **Footer:** four columns on a computer, folding groups on a phone (plain `details`, works without JavaScript).
+- **Motion:** GSAP and ScrollTrigger load after the page is usable. Items below the fold start at 30% opacity, never hidden. Nothing moves with reduced motion.

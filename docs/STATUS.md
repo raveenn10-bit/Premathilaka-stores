@@ -61,3 +61,7 @@ Done: header with search suggestions (names, brands, categories, Sinhala), banne
 - Orders are WhatsApp messages. They are not saved in the system, and no money is taken online.
 - The reference site onlinekade.lk refused automated visits, so only the client's footer screenshot was used.
 - Not written: privacy policy, terms and returns pages. The shop must supply the wording.
+
+## Storefront upgrade (branch `storefront-upgrade`)
+
+Not live until approved. Type check, lint, build, 8 unit tests, 21 API tests, `tests/ui-check.mjs` and `tests/storefront.mjs` pass. Local, unthrottled home page: largest paint 0.64–0.73 s at six widths, layout shift 0. Lighthouse, real networks and physical phones have not been tested. To release: run migration 0006 on the live database, then merge to `main`.
