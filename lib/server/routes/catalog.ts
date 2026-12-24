@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { gtinOk, identityKey, slugify } from "../../identity";
+import { PHOTO_PACK } from "../../photo-pack";
 import { parseCents, parseE5 } from "../../money";
 import { can } from "../auth";
 import { all, first, insert, insertMany, now, stmt, tx, uid, update, type Row } from "../db";
@@ -111,6 +112,14 @@ export const catalogRoutes = [
     if (a === "delete") await deleteMedia(i.r2_key);
   }),
 
+  route("POST", "/photos/attach", "products.manage", async (c) => { const added = await attachPhotos(c.user.id); if (added) await c.audit("image.attach_pack", "product", undefined, { added }).run(); return { added }; }),
+  route("POST", "/photos/approve", "products.approve", async (c) => {
+    // A product that already has an approved photo keeps it as the main one.
+    const r = await stmt("UPDATE product_images SET status='approved',is_primary=CASE WHEN EXISTS (SELECT 1 FROM product_images o WHERE o.product_id=product_images.product_id AND o.status='approved') THEN 0 ELSE 1 END WHERE id IN (SELECT MIN(id) FROM product_images WHERE status='pending' GROUP BY product_id)").run();
+    await c.audit("image.approve_all", "product", undefined, { approved: r.meta.changes }).run();
+    return { approved: r.meta.changes };
+  }),
+
   route("GET", "/categories", "staff", () => all("SELECT c.*,(SELECT COUNT(*) FROM products p WHERE p.category_id=c.id) products FROM categories c ORDER BY sort,name")),
   ...["POST", "PATCH"].map((m) => route(m, m === "POST" ? "/categories" : "/categories/:id", "products.approve", z.object({ name: z.string().trim().min(1).max(60), name_si: zOpt(60), parent_id: zId.nullish(), icon: zOpt(20), sort: z.number().int().default(0), is_active: zBool.default(true) }), async (c) => {
     if (m === "POST") { const id = uid(); await tx([insert("categories", { id, ...c.body, slug: `${slugify(c.body.name) || "category"}-${id.slice(0, 4)}` }), c.audit("category.create", "category", id)]); return { id }; }
@@ -164,6 +173,15 @@ export async function readImage(req: Request, max = 3_000_000) {
   throw bad("Upload a WebP or JPEG image.");
 }
 const chunk = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+/** Adds each supplied photo once, as pending. A photo the owner rejected or deleted by hand is not forced back while its row exists. */
+async function attachPhotos(userId: string) {
+  const pack = JSON.stringify(PHOTO_PACK.map(([sku, n, b, p]) => [sku, identityKey(n, b, p), `static/${sku}.webp`]));
+  const r = await stmt(`INSERT INTO product_images (id,product_id,r2_key,status,is_primary,uploaded_by,created_at)
+    SELECT lower(hex(randomblob(16))),p.id,json_extract(j.value,'$[2]'),'pending',0,?,? FROM json_each(?) j JOIN products p ON p.sku=json_extract(j.value,'$[0]') AND p.identity_key=json_extract(j.value,'$[1]')
+    WHERE NOT EXISTS (SELECT 1 FROM product_images i WHERE i.r2_key=json_extract(j.value,'$[2]'))`, userId, now(), pack).run();
+  return r.meta.changes;
+}
 
 async function analyse(rows: Row[]) {
   const existing = await all("SELECT id,sku,barcode,identity_key FROM products");
@@ -242,5 +260,5 @@ async function commit(c: Parameters<Parameters<typeof route>[3]>[0]) {
     insert("state_events", { entity: "import", entity_id: id, from_state: "staged", to_state: "committed", at, user_id: c.user.id }),
     insertMany("suppliers", newSup), ...chunk(make, 250).map((g) => insertMany("products", g)), ...merges,
     stmt("UPDATE import_batches SET status='committed',committed_at=? WHERE id=?", at, id), c.audit("import.commit", "import", id, { created: make.length, merged: merges.length })]);
-  return { created: make.length, merged: merges.length };
+  return { created: make.length, merged: merges.length, photos: await attachPhotos(c.user.id) };
 }

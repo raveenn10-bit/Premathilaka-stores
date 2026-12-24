@@ -1,6 +1,7 @@
 import { ShoppingBasket } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { mediaUrl } from "@/lib/identity";
 import { money } from "@/lib/money";
 import type { ShopProduct } from "@/lib/server/routes/public";
 import type { Lang, Text } from "@/lib/site-text";
@@ -10,7 +11,7 @@ export const productName = (p: ShopProduct, lang: Lang) => (lang === "si" && p.n
 
 export function ProductPhoto({ p, lang, className, eager }: { p: ShopProduct; lang: Lang; className?: string; eager?: boolean }) {
   return <div className={cn("grid aspect-square place-items-center overflow-hidden bg-white", className)}>{p.image
-    ? <img src={`/media/${p.image}`} alt={productName(p, lang)} width={600} height={600} loading={eager ? "eager" : "lazy"} decoding="async" className="size-full object-contain p-3 transition-transform duration-300 group-hover:scale-[1.04]" />
+    ? <img src={mediaUrl(p.image)} alt={productName(p, lang)} width={600} height={600} loading={eager ? "eager" : "lazy"} decoding="async" className="size-full object-contain p-3 transition-transform duration-300 group-hover:scale-[1.04]" />
     : <ShoppingBasket className="size-14 text-[#1b4332]/25" strokeWidth={1.25} aria-hidden="true" />}</div>;
 }
 export function PriceTag({ p, t, big }: { p: ShopProduct; t: Text; big?: boolean }) {

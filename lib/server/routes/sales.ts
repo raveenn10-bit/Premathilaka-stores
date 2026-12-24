@@ -281,7 +281,7 @@ const posCatalogue = route("GET", "/pos/catalogue", "pos.sell", async (c) => {
   const [products, packs, categories, promos, pos, loyalty, session, tax] = await Promise.all([
     all(`SELECT p.id,p.sku,p.name,p.name_si,p.brand,p.pack_size,p.barcode,p.uom,p.category_id,p.mrp_cents,p.retail_cents,p.wholesale_cents,p.quick_add,
       COALESCE((SELECT SUM(l.qty_milli) FROM stock_lots l WHERE l.branch_id=? AND l.product_id=p.id AND l.qty_milli>0 AND (l.expiry IS NULL OR l.expiry>=?)),0) stock_milli,
-      (SELECT r2_key FROM product_images i WHERE i.product_id=p.id AND i.status='approved' ORDER BY is_primary DESC LIMIT 1) image
+      (SELECT r2_key FROM product_images i WHERE i.product_id=p.id AND i.status<>'rejected' ORDER BY i.status='approved' DESC,is_primary DESC LIMIT 1) image
       FROM products p WHERE p.is_active=1 AND p.status='approved' ORDER BY p.name`, branch, day),
     all("SELECT k.id,k.product_id,k.label,k.units,k.barcode,k.mrp_cents,k.retail_cents,k.wholesale_cents FROM product_packs k JOIN products p ON p.id=k.product_id WHERE k.is_active=1 AND p.is_active=1"),
     all("SELECT id,name,name_si,icon FROM categories WHERE is_active=1 ORDER BY sort"),

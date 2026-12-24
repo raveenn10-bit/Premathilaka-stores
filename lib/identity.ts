@@ -1,6 +1,8 @@
 // Shared by the import wizard preview and the server.
 export const identityKey = (name: string, brand?: string | null, pack?: string | null) =>
   [name, brand, pack].map((s) => (s ?? "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}%.]+/gu, "")).join("|");
+/** "static/…" photos ship with the site; everything else is served through the approval check. */
+export const mediaUrl = (key: string) => (key.startsWith("static/") ? `/images/products/${key.slice(7)}` : `/media/${key}`);
 export const slugify = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 /** GS1 check digit for EAN-8, UPC-A, EAN-13 and GTIN-14. */
 export function gtinOk(code: string) {

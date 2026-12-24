@@ -43,7 +43,7 @@ export function useApi<T = any>(path: string | null) {
   return { data, error, loading, reload };
 }
 export const newKey = () => crypto.randomUUID();
-export const media = (key: string) => `/media/${key}`;
+export { mediaUrl as media } from "./identity";
 export const localDay = (n = 0) => new Date(Date.now() + 330 * 6e4 + n * 864e5).toISOString().slice(0, 10);
 export const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Colombo", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
