@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { gtinOk, identityKey, slugify } from "../../identity";
+import { masterCategory } from "../../master-categories";
 import { PHOTO_PACK } from "../../photo-pack";
 import { parseCents, parseE5 } from "../../money";
 import { can } from "../auth";
@@ -121,7 +122,7 @@ export const catalogRoutes = [
   }),
 
   route("GET", "/categories", "staff", () => all("SELECT c.*,(SELECT COUNT(*) FROM products p WHERE p.category_id=c.id) products FROM categories c ORDER BY sort,name")),
-  ...["POST", "PATCH"].map((m) => route(m, m === "POST" ? "/categories" : "/categories/:id", "products.approve", z.object({ name: z.string().trim().min(1).max(60), name_si: zOpt(60), parent_id: zId.nullish(), icon: zOpt(20), sort: z.number().int().default(0), is_active: zBool.default(true) }), async (c) => {
+  ...["POST", "PATCH"].map((m) => route(m, m === "POST" ? "/categories" : "/categories/:id", "products.approve", z.object({ name: z.string().trim().min(1).max(60), name_si: zOpt(60), parent_id: zId.nullish(), icon: zOpt(200), sort: z.number().int().default(0), is_active: zBool.default(true) }), async (c) => {
     if (m === "POST") { const id = uid(); await tx([insert("categories", { id, ...c.body, slug: `${slugify(c.body.name) || "category"}-${id.slice(0, 4)}` }), c.audit("category.create", "category", id)]); return { id }; }
     if (c.body.parent_id === c.params.id) throw bad("A category cannot be inside itself.");
     await tx([update("categories", c.params.id, c.body), c.audit("category.update", "category", c.params.id)]);
@@ -242,6 +243,7 @@ async function commit(c: Parameters<Parameters<typeof route>[3]>[0]) {
     return supId.get(n.toLowerCase());
   };
   let n = Math.max(nextSku!.n, ...rows.map((r) => Number(/^PREM-(\d+)$/i.exec(r.d.sku ?? "")?.[1] ?? 0)));
+  const known = new Set(cats.map((k) => k.id)), suggested = (sku: string, ref: string | null) => { const k = masterCategory(sku, ref); return k && known.has(k) ? k : null; };
   const at = now(), make: Row[] = [], merges: D1PreparedStatement[] = [];
   for (const r of rows) {
     const d = r.d, notes = [d.review_notes, d.supplier?.includes(";") ? `Suppliers: ${d.supplier}` : ""].filter(Boolean).join(". ") || null;
@@ -253,7 +255,7 @@ async function commit(c: Parameters<Parameters<typeof route>[3]>[0]) {
     }
     const sku = d.sku || `PREM-${String(++n).padStart(4, "0")}`;
     const uom = /^kg$/i.test(d.purchase_uom ?? "") ? "kg" : /^packet$/i.test(d.purchase_uom ?? "") ? "packet" : /^bottle$/i.test(d.purchase_uom ?? "") ? "bottle" : "unit";
-    make.push({ id: uid(), sku, slug: `${slugify([d.brand !== d.name ? d.brand : "", d.name, d.pack_size].filter(Boolean).join(" ")) || "item"}-${slugify(sku)}`, name: d.name, name_si: d.name_si ?? (/[\u0D80-\u0DFF]/.test(d.name) ? d.name : null), brand: d.brand, category_id: catId.get((d.category ?? "").toLowerCase()) ?? null, supplier_id: supplier(d.supplier), pack_size: d.pack_size, barcode: d.barcode, uom, case_qty: d.case_qty, ref_cost_e5: d.ref_cost_e5, purchase_uom: d.purchase_uom, mrp_cents: d.mrp_cents, retail_cents: d.retail_cents, wholesale_cents: d.wholesale_cents, status: "unverified", is_active: 0, source_ref: d.source_ref, review_notes: notes, identity_key: identityKey(d.name, d.brand, d.pack_size), created_at: at, updated_at: at });
+    make.push({ id: uid(), sku, slug: `${slugify([d.brand !== d.name ? d.brand : "", d.name, d.pack_size].filter(Boolean).join(" ")) || "item"}-${slugify(sku)}`, name: d.name, name_si: d.name_si ?? (/[\u0D80-\u0DFF]/.test(d.name) ? d.name : null), brand: d.brand, category_id: catId.get((d.category ?? "").toLowerCase()) ?? (d.category ? null : suggested(sku, d.source_ref)), supplier_id: supplier(d.supplier), pack_size: d.pack_size, barcode: d.barcode, uom, case_qty: d.case_qty, ref_cost_e5: d.ref_cost_e5, purchase_uom: d.purchase_uom, mrp_cents: d.mrp_cents, retail_cents: d.retail_cents, wholesale_cents: d.wholesale_cents, status: "unverified", is_active: 0, source_ref: d.source_ref, review_notes: notes, identity_key: identityKey(d.name, d.brand, d.pack_size), created_at: at, updated_at: at });
   }
   if (merges.length > 400) throw new AppError(422, "TOO_MANY", "Merge at most 400 rows at a time.");
   await tx([

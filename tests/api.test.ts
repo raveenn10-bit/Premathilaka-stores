@@ -222,6 +222,10 @@ test("held bills resume once; promotions apply; customer portal", async () => {
   const h = await cash1.ok("POST", "/held", { label: "Red shirt", cart: { lines: [] } }), r = await Promise.all([cash1.raw("DELETE", `/held/${h.id}`), mgr.raw("DELETE", `/held/${h.id}`)]); assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]);
   await owner.ok("POST", "/promotions", { name: "Offer", product_id: ids.a, price_cents: 9000, starts_on: day(), ends_on: day(1), is_approved: true, show_on_web: true }); await cash1.ok("POST", "/sales", bill({ items: [{ product_id: ids.a, qty_milli: 1000 }], expected_total_cents: 9000, payments: cash(9000) }));
   assert.equal((await anon.ok("GET", "/public/products?offers=1")).items[0].offer_cents, 9000);
+  // The server, not the browser, decides cart prices and stock, and shares no quantities
+  const cart = await anon.ok("POST", "/public/cart", { items: [{ id: ids.a, qty: 2, price: 1 }, { id: "nope", qty: 1 }] });
+  assert.equal(cart.items[0].price_cents, 9000); assert.equal(cart.items[0].line_cents, 18000); assert.equal(cart.items[1].ok, false); assert.doesNotMatch(JSON.stringify(cart), /cost|supplier|qty_milli/);
+  const sug = await anon.ok("GET", "/public/suggest?q=alph"); assert.equal(sug.products[0].id, ids.a); assert.equal((await anon.ok("GET", `/public/suggest?q=${encodeURIComponent("කේක්")}`)).categories[0].slug, "cakes");
   const c = new Client(); await c.fails("BAD_LOGIN", "POST", "/customer/login", { mobile: "0771234567", pin: "000000" }); await c.ok("POST", "/customer/login", { mobile: "077 123 4567", pin: "482913" }); const me = await c.ok("GET", "/customer/me"); assert.ok(me.purchases.length > 0); assert.ok(!/cost|cogs/.test(JSON.stringify(me)));
   const g = new Client(); let last = 0; for (let i = 0; i < 7; i++) last = (await g.raw("POST", "/customer/login", { mobile: "0771234567", pin: "111111" })).status; assert.equal(last, 429);
 });

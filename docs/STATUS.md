@@ -48,3 +48,16 @@ The API tests include: the same bill sent five times at once, two tills selling 
 - Camera scanning is written but has not been tried on a physical phone.
 - Points expire when a customer's account is next opened or used, not at midnight.
 - `npm audit` reports moderate issues in build tools' dependencies. Review them with each upgrade.
+
+## Website redesign
+
+Done: header with search suggestions (names, brands, categories, Sinhala), banner slider, 15 categories, product rows, editorial banners, wishlist, cart drawer, checkout to WhatsApp, product page with branch availability, recently viewed, loyalty card, bills and reload page, new footer.
+
+- Migration `0004_storefront.sql` adds banner columns, starting banners and categories. It deletes nothing. Apply it before deploying this code.
+- Prices, offers and stock in the cart come from `/api/public/cart`; what the browser stores is ignored. Stock is shown as in stock, out of stock or "ask", never as a number.
+- Every banner is edited under Admin > Website, including the dates it shows between.
+- Delivery is off until the shop turns it on under Admin > Website.
+- Import suggests a category for the master file's own IDs. The owner can change it; approval is still needed.
+- Orders are WhatsApp messages. They are not saved in the system, and no money is taken online.
+- The reference site onlinekade.lk refused automated visits, so only the client's footer screenshot was used.
+- Not written: privacy policy, terms and returns pages. The shop must supply the wording.

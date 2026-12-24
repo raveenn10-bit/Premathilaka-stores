@@ -1,27 +1,39 @@
 "use client";
-import { Menu, UserRound, X } from "lucide-react";
+import { Heart, MapPin, Menu, Phone, Search, ShoppingBag, UserRound } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
-import type { Lang, Text } from "@/lib/site-text";
-import { ListButton, useList } from "./cart";
+import { useShop } from "./cart";
+import { WhatsApp } from "./glyphs";
+import { DeskSearch, SearchOverlay, type Cat } from "./search";
+import { Sheet } from "./sheet";
 
-export function Header({ t, lang, name, logo }: { t: Text; lang: Lang; name: string; logo: string | null }) {
-  const path = usePathname(), router = useRouter(), [open, setOpen] = useState(false), { ordering } = useList();
-  useEffect(() => setOpen(false), [path]);
-  const links = [["/products", t.products], ["/offers", t.offers], ["/loyalty", t.loyalty], ["/services", t.services], ["/branches", t.branches], ["/contact", t.contact]];
-  const setLang = () => { document.cookie = `lang=${lang === "en" ? "si" : "en"}; path=/; max-age=31536000; samesite=lax`; router.refresh(); };
-  return <header className="sticky top-0 z-40 bg-[#1b4332] text-white"><a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-black">{t.skip}</a>
-    <div className="wrap flex h-[68px] items-center gap-3">
-      <Link href="/" className="mr-auto flex min-w-0 items-center gap-2.5">{logo && <img src={logo} alt="" className="size-10 rounded bg-white object-contain" />}<span className="display text-[19px] sm:text-[27px]">{name}</span></Link>
-      <nav aria-label={t.menu} className="hidden items-center lg:flex">{links.map(([h, l]) => <Link key={h} href={h} aria-current={path.startsWith(h) ? "page" : undefined} className="relative px-3 py-3 text-[15px] font-semibold text-white/85 hover:text-white">{l}{path.startsWith(h) && <motion.span layoutId="nav" className="absolute inset-x-3 bottom-1.5 h-[3px] rounded bg-turmeric" />}</Link>)}</nav>
-      <button type="button" onClick={setLang} lang={lang === "en" ? "si" : "en"} className="min-h-11 rounded-lg px-2.5 text-[15px] font-semibold hover:bg-white/10">{lang === "en" ? "සිංහල" : "English"}</button>
-      <Link href="/account" aria-label={t.account} className="hidden size-11 place-items-center rounded-lg hover:bg-white/10 sm:grid"><UserRound className="size-5" /></Link>
-      {ordering && <ListButton />}
-      <button type="button" className="grid size-11 place-items-center rounded-lg hover:bg-white/10 lg:hidden" aria-expanded={open} aria-label={open ? t.close : t.menu} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
-    </div>
-    {open && <nav aria-label={t.menu} className="absolute inset-x-0 top-full max-h-[calc(100dvh-68px)] overflow-y-auto border-t border-white/15 bg-[#1b4332] shadow-xl lg:hidden"><ul className="wrap py-2">{[["/", t.home], ...links, ["/about", t.about], ["/account", t.account]].map(([h, l], i) => <motion.li key={h} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.025 }}><Link href={h} className={cn("block border-b border-white/10 py-3.5 text-lg font-semibold", path === h && "text-turmeric")}>{l}</Link></motion.li>)}</ul></nav>}
-  </header>;
+interface P { name: string; logo: string; cats: Cat[]; branches: { id: string; name: string }[]; phone: { href: string; text: string } | null; wa: string | null; me: { name: string; points: number } | null }
+const Count = ({ n }: { n: number }) => n > 0 && <motion.span key={n} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className="num absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-turmeric px-1 text-xs font-bold text-turmeric-ink">{n}</motion.span>;
+export function Header({ name, logo, cats, branches, phone, wa, me }: P) {
+  const { t, lang, count, openCart, wish, branch } = useShop(), path = usePathname(), router = useRouter(), [menu, setMenu] = useState(false), [find, setFind] = useState(false);
+  useEffect(() => { setMenu(false); setFind(false); }, [path]);
+  const save = (k: string, v: string) => { document.cookie = `${k}=${v}; path=/; max-age=31536000; samesite=lax`; router.refresh(); }, setLang = () => save("lang", lang === "en" ? "si" : "en");
+  const links = [["/offers", t.offers], ["/loyalty", t.loyalty], ["/services", t.services], ["/branches", t.branches], ["/contact", t.contact]];
+  const Lang = ({ className }: { className?: string }) => <button type="button" onClick={setLang} lang={lang === "en" ? "si" : "en"} className={cn("min-h-11 rounded-lg px-2.5 text-[15px] font-semibold", className)}>{lang === "en" ? "සිංහල" : "English"}</button>;
+  const Branch = ({ className }: { className?: string }) => branches.length > 1 ? <label className={cn("flex min-h-11 items-center gap-1.5", className)}><MapPin className="size-4 shrink-0" /><span className="sr-only">{t.branch}</span><select value={branch} onChange={(e) => save("shop", e.target.value)} className="min-h-11 max-w-56 cursor-pointer bg-transparent pr-1 font-medium [&>option]:text-ink"><option value="">{t.anyBranch}</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : <Link href="/branches" className={cn("inline-flex min-h-11 items-center gap-1.5 font-medium hover:underline", className)}><MapPin className="size-4" />{branches[0]?.name ?? "Hanwella"}</Link>;
+  const Logo = <Link href="/" className="flex min-w-0 items-center gap-2 lg:shrink-0 lg:gap-2.5"><img src={logo} alt="" className="h-10 w-auto max-w-13 shrink-0 object-contain lg:h-13 lg:max-w-24" /><span className="display text-[16px] font-extrabold leading-[1.05]! text-brand sm:text-[23px]">{name}</span></Link>, icon = "relative grid size-11 place-items-center rounded-lg hover:bg-sunk";
+  const bar = "flex min-w-0 flex-1 flex-col items-center gap-1 py-2.5 text-[12px] leading-none";
+  return <><a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded focus:bg-white focus:px-4 focus:py-2">{t.skip}</a>
+    <div className="hidden bg-deep text-[14px] text-white lg:block"><div className="wrap flex h-11 items-center gap-6"><Branch />{phone && <a href={phone.href} className="inline-flex min-h-11 items-center gap-1.5 font-medium hover:underline"><Phone className="size-4" />{phone.text}</a>}<span className="ml-auto" /><Lang className="hover:bg-white/10" /></div></div>
+    <header className="sticky top-0 z-40 border-b border-line bg-card pt-[env(safe-area-inset-top)]">
+      <div className="wrap flex h-15 items-center gap-2 lg:h-[76px] lg:gap-8">{Logo}<div className="hidden min-w-0 flex-1 lg:block"><DeskSearch cats={cats} /></div>
+        <div className="ml-auto flex shrink-0 items-center lg:gap-1"><Lang className="hover:bg-sunk lg:hidden" /><Link href="/account" aria-label={me ? `${t.account}, ${me.points} ${t.points}` : t.account} className="hidden min-h-11 items-center gap-2 rounded-lg px-2.5 hover:bg-sunk lg:flex"><UserRound className="size-5" /><span className="max-w-36 text-left text-[14px] leading-tight">{me ? <><span className="block truncate text-soft">{me.name}</span><b className="num">{me.points.toLocaleString()} {t.points}</b></> : <b>{t.signIn}</b>}</span></Link>
+          <Link href="/wishlist" aria-label={`${t.wishlist} (${wish.length})`} className={icon}><Heart className="size-[22px]" /><Count n={wish.length} /></Link>
+          <button type="button" onClick={openCart} aria-label={`${t.cart} (${count})`} className="relative ml-1 hidden min-h-11 items-center gap-2 rounded-lg bg-brand px-4 font-semibold text-white hover:bg-deep lg:inline-flex"><ShoppingBag className="size-5" />{t.cart}<Count n={count} /></button></div></div>
+      <div className="wrap pb-2.5 lg:hidden"><button type="button" onClick={() => setFind(true)} className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-line bg-paper px-3.5 text-left text-[15px] text-soft"><Search className="size-5 shrink-0" /><span className="truncate">{t.searchHint}</span></button></div>
+      <div className="hidden border-t border-line lg:block"><nav aria-label={t.menu} className="wrap flex h-12 items-center gap-1 text-[15px] font-medium"><button type="button" onClick={() => setMenu(true)} className="-ml-3 mr-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold text-brand hover:bg-brand-soft"><Menu className="size-5" />{t.allCats}</button>{cats.slice(0, 5).map((c, i) => <Link key={c.slug} href={`/products?category=${c.slug}`} className={cn("inline-flex min-h-11 items-center whitespace-nowrap px-3 hover:text-brand hover:underline hover:underline-offset-4", i > 2 && "hidden xl:inline-flex")}>{c.name}</Link>)}<span className="ml-auto" />{links.slice(0, 4).map(([h, l]) => <Link key={h} href={h} aria-current={path === h ? "page" : undefined} className="inline-flex min-h-11 items-center whitespace-nowrap px-3 underline-offset-4 hover:underline aria-[current]:font-bold aria-[current]:text-brand">{l}</Link>)}</nav></div>
+    </header>
+    <nav aria-label={t.menu} className="fixed inset-x-0 bottom-0 z-40 lg:hidden"><div className="mx-auto flex max-w-[620px] border border-b-0 border-line bg-card px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_-12px_rgb(16_59_41/.25)] sm:rounded-t-xl">
+      <button type="button" className={bar} onClick={() => setMenu(true)}><Menu className="size-6" strokeWidth={1.6} />{t.menu}</button><button type="button" className={bar} onClick={openCart} aria-label={`${t.cart} (${count})`}><span className="relative"><ShoppingBag className="size-6" strokeWidth={1.6} /><Count n={count} /></span>{t.cart}</button><button type="button" className={bar} onClick={() => setFind(true)}><Search className="size-6" strokeWidth={1.6} />{lang === "si" ? "සොයන්න" : "Search"}</button><Link href="/account" className={bar}><UserRound className="size-6" strokeWidth={1.6} /><span className="max-w-full truncate">{lang === "si" ? "ගිණුම" : "Account"}</span></Link>{wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={bar}><WhatsApp className="size-6" />WhatsApp</a>}</div></nav>
+    <SearchOverlay open={find} onClose={() => setFind(false)} cats={cats} />
+    <Sheet open={menu} onClose={() => setMenu(false)} side="left" title={t.menu} close={t.close}><div className="border-b border-line pb-3 lg:hidden"><Branch /></div><p className="mb-1 mt-3 text-sm font-semibold text-soft">{t.catsT}</p><ul>{[{ slug: "", name: t.products }, ...cats].map((c) => <li key={c.slug}><Link href={c.slug ? `/products?category=${c.slug}` : "/products"} onClick={() => setMenu(false)} className="flex min-h-11 items-center rounded-lg px-2 -mx-2 font-medium hover:bg-sunk">{c.name}</Link></li>)}</ul><p className="mb-1 mt-5 border-t border-line pt-4 text-sm font-semibold text-soft">{t.info}</p><ul>{[...links, ["/about", t.about], ["/account", t.account]].map(([h, l]) => <li key={h}><Link href={h} className="flex min-h-11 items-center rounded-lg px-2 -mx-2 font-medium hover:bg-sunk">{l}</Link></li>)}</ul></Sheet>
+  </>;
 }

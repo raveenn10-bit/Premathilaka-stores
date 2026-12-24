@@ -1,33 +1,39 @@
-import { MessageCircle } from "lucide-react";
+import { Droplets, Smartphone, Wifi, Zap } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { HeroPhotos, Reveal, Slides } from "@/components/site/motion";
-import { Places, SectionHead } from "@/components/site/parts";
-import { ProductGrid } from "@/components/site/product";
+import { WhatsApp } from "@/components/site/glyphs";
+import { Hero } from "@/components/site/hero";
+import { CategoryTile, MemberCard, Places, Promo, SectionHead } from "@/components/site/parts";
+import { ProductRail, Rail, SeenRail } from "@/components/site/rail";
 import { Button } from "@/components/ui";
-import { shopBanners, shopBillers, shopCategories, shopProducts } from "@/lib/server/routes/public";
-import { loyaltyRule } from "@/lib/server/routes/loyalty";
-import { site, waLink } from "@/lib/server/site";
 import { money } from "@/lib/money";
+import { loyaltyRule } from "@/lib/server/routes/loyalty";
+import { shopBanners, shopCategories, shopProducts, type ShopQuery } from "@/lib/server/routes/public";
+import { member, site, waLink } from "@/lib/server/site";
 
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 export default async function Home() {
-  const [{ t, lang, business, pick }, banners, cats, featured, offers, fresh, billers, rule] = await Promise.all([site(), shopBanners(), shopCategories(), shopProducts({ featured: true, limit: 8 }), shopProducts({ offers: true, limit: 4 }), shopProducts({ limit: 8 }), shopBillers(), loyaltyRule()]);
-  const wa = business.whatsapp ? waLink(business.whatsapp) : null;
-  const copy = (title: string, body: string | null, link: string | null, dark: boolean) => <div className="max-w-xl"><h1 className="display text-[44px] sm:text-6xl lg:text-[74px]">{title}</h1>{body && <p className={`mt-5 max-w-md text-lg sm:text-xl ${dark ? "text-white/90" : "text-[#33473c]"}`}>{body}</p>}<div className="mt-8 flex flex-wrap gap-3"><Button asChild variant={dark ? "accent" : "primary"} size="lg"><Link href={link || "/products"}>{t.shop}</Link></Button>{wa && <Button asChild size="lg" className={dark ? "bg-white/15 text-white" : "border-2 border-[#1b4332] bg-white/70 text-[#1b4332] hover:bg-white"}><a href={wa} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-5" />{t.order}</a></Button>}</div></div>;
-  const slides = banners.map((b) => <div key={b.id} className="relative isolate flex min-h-[560px] items-end bg-[#1b4332] lg:min-h-[640px]">{b.r2_key && <><img src={`/media/${b.r2_key}`} alt="" className="absolute inset-0 -z-20 size-full object-cover" fetchPriority="high" /><div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#122d21] via-[#122d21]/75 to-[#122d21]/10" /></>}<div className="wrap py-16 text-white">{copy(pick(b.title, b.title_si)!, pick(b.body, b.body_si), b.link, true)}</div></div>);
-  const section = "wrap mt-20 sm:mt-28";
+  const { t, business, name, pick, branch } = await site(), row = (o: ShopQuery) => shopProducts({ limit: 12, count: false, branch, ...o }).then((r) => r.items);
+  const [banners, cats, me, rule, deals, featured, fresh, popular, choc, snacks, bakery, drinks, dairy] = await Promise.all([shopBanners(), shopCategories(), member(), loyaltyRule(), row({ offers: true }), row({ featured: true }), row({}), row({ popular: true }), row({ category: "chocolates", limit: 6 }), row({ category: "snacks-confectionery", limit: 6 }), row({ category: "bakery-bread" }), row({ category: "beverages" }), row({ category: "dairy-products" })]);
+  const wa = business.whatsapp ? waLink(business.whatsapp) : null, hero = banners.filter((b) => b.placement === "hero"), at = (p: string) => banners.find((b) => b.placement === p), gap = "mt-14 sm:mt-20", ruleOn = rule.approved && rule.earn_spend_cents && rule.redeem_cents_per_point, pair = at("bakery") && at("essentials");
   return <>
-    {slides.length ? <section className="overflow-hidden"><Slides slides={slides} /></section>
-      : <section className="relative isolate overflow-hidden bg-[#ece7de] text-[#1b4332] lg:min-h-[640px]"><div className="wrap relative z-10 flex items-center pb-8 pt-10 sm:pt-14 lg:min-h-[640px] lg:py-10">{copy(t.heroTitle, t.heroBody, null, false)}</div><div className="relative aspect-[5/4] sm:aspect-[2/1] lg:absolute lg:inset-0 lg:-z-10 lg:aspect-auto"><HeroPhotos n={3} /></div></section>}
-    <section className="wrap mt-16 sm:mt-20"><SectionHead title={t.aisles} href="/products" link={t.all} />
-      <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{cats.filter((c) => c.icon).slice(0, 7).map((c, i) => <li key={c.slug} className={i === 0 ? "col-span-2" : ""}><Link href={`/products?category=${c.slug}`} className="group flex h-full flex-col overflow-hidden rounded-lg"><span className="relative block min-h-40 flex-1 overflow-hidden bg-[#f1ede4]"><img src={`/images/cat-${c.icon}.webp`} alt="" width={800} height={800} loading="lazy" className={`w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05] ${i === 0 ? "absolute inset-0 h-full max-lg:static max-lg:aspect-[2/1]" : "aspect-square"}`} /></span><span className="flex min-h-14 items-center bg-[#1b4332] px-3.5 py-2.5 font-semibold leading-tight text-white transition-colors group-hover:bg-[#122d21] sm:text-lg">{pick(c.name, c.name_si)}</span></Link></li>)}</ul></section>
-    {featured.items.length > 0 && <section className={section}><SectionHead title={t.featured} href="/products" link={t.all} /><Reveal><ProductGrid items={featured.items} t={t} lang={lang} /></Reveal></section>}
-    {offers.items.length > 0 && <section className="mt-20 bg-amber-soft py-14 sm:mt-28 sm:py-20"><div className="wrap"><SectionHead title={t.offersTitle} href="/offers" link={t.all} /><ProductGrid items={offers.items} t={t} lang={lang} /></div></section>}
-    {fresh.items.length > 0 ? <section className={section}><SectionHead title={t.arrivals} href="/products?sort=new" link={t.all} /><Reveal><ProductGrid items={fresh.items} t={t} lang={lang} /></Reveal></section>
-      : <section className={section}><div className="border-y border-line py-12 text-center"><h2 className="display text-3xl">{t.noProducts}</h2><p className="mx-auto mt-2 max-w-md text-soft">{t.noProductsBody}</p>{wa && <Button asChild className="mt-6"><a href={wa} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" />{t.whatsapp}</a></Button>}</div></section>}
-    <section className={section}><div className="grid overflow-hidden rounded-xl bg-[#1b4332] text-white lg:grid-cols-[1.1fr_1fr]"><div className="p-7 sm:p-12"><h2 className="display text-4xl sm:text-5xl">{t.loyaltyTitle}</h2><p className="mt-4 max-w-lg text-lg">{t.loyaltyBody}</p>{rule.approved && rule.earn_spend_cents && rule.redeem_cents_per_point ? <p className="mt-5 max-w-lg text-lg font-semibold text-turmeric">{rule.earn_points} {t.points} {t.per} {money(rule.earn_spend_cents)}. {money(rule.redeem_cents_per_point)} {t.eachPoint}.</p> : null}<div className="mt-7 flex flex-wrap gap-3"><Button asChild size="lg" variant="accent"><Link href="/account">{t.seeBalance}</Link></Button><Link href="/loyalty" className="inline-flex min-h-13 items-center px-2 font-bold underline decoration-2 underline-offset-4">{t.howTitle}</Link></div></div>
-      <div className="relative min-h-72"><img src="/images/loyalty.webp" alt="" loading="lazy" className="absolute inset-0 size-full object-cover object-right" /></div></div></section>
-    <section className={section}><div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16"><img src="/images/services.webp" alt="" width={1400} height={788} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover object-right" /><div><h2 className="display text-4xl sm:text-5xl">{t.serviceTitle}</h2><p className="mt-4 max-w-lg text-lg text-soft">{t.serviceBody}</p>
-      {billers.length ? <ul className="mt-6 grid content-start border-t border-line sm:grid-cols-2 sm:gap-x-8">{billers.slice(0, 10).map((b) => <li key={b.name} className="border-b border-line py-3.5 text-lg font-semibold">{b.name}</li>)}</ul> : <p className="mt-5 max-w-lg font-semibold">{t.serviceAsk}</p>}<Button asChild variant="outline" className="mt-6"><Link href="/services">{t.services}</Link></Button></div></div></section>
-    <section className={section}><SectionHead title={t.visit} href="/contact" link={t.contact} /><Places /></section>
+    {hero.length ? <Hero t={t} slides={hero.map((b) => ({ id: b.id, tone: b.tone, title: pick(b.title, b.title_si)!, body: pick(b.body, b.body_si), cta: pick(b.cta, b.cta_si), link: b.link, image: b.r2_key, mobile: b.mobile_key }))} /> : <h1 className="sr-only">{name}</h1>}
+    <Rail title={t.catsT} href="/products" className="mt-10 sm:mt-14" item="w-[25vw] max-w-[132px] sm:w-[132px]">{cats.map((c) => <CategoryTile key={c.slug} c={c} name={pick(c.name, c.name_si)!} />)}</Rail>
+    <ProductRail title={t.deals} href="/offers" items={deals} className={gap} />
+    {(at("bakery") || at("essentials")) && <section className={`wrap grid gap-4 ${gap} ${pair ? "lg:grid-cols-[1.65fr_1fr]" : ""}`}><Promo b={at("bakery")} tall /><Promo b={at("essentials")} poster /></section>}
+    <ProductRail title={t.featuredT} href="/products" items={featured} className={gap} />
+    <ProductRail title={t.arrivalsT} href="/products" items={fresh} className={gap} />
+    {!fresh.length && <section className={`wrap ${gap}`}><div className="rounded-xl border border-line bg-card px-6 py-12 text-center"><h2 className="display text-[26px] sm:text-[32px]">{t.noProducts}</h2><p className="mx-auto mt-2 max-w-md text-soft">{t.noProductsBody}</p>{wa && <Button asChild className="mt-6"><a href={wa} target="_blank" rel="noopener noreferrer"><WhatsApp className="size-4" />{t.whatsapp}</a></Button>}</div></section>}
+    <ProductRail title={t.popular} href="/products?sort=popular" items={popular} className={gap} />
+    {(at("chocolates") || at("reload")) && <section className={`wrap grid gap-4 ${gap} ${at("chocolates") && at("reload") ? "lg:grid-cols-[1fr_1.65fr]" : ""}`}><Promo b={at("chocolates")} stack /><Promo b={at("reload")} /></section>}
+    <ProductRail title={t.chocSnacks} href="/products?category=chocolates" items={[...choc, ...snacks]} className={gap} />
+    <ProductRail title={t.bakery} href="/products?category=bakery-bread" items={bakery} className={gap} />
+    <ProductRail title={t.drinks} href="/products?category=beverages" items={drinks} className={gap} />
+    <ProductRail title={t.dairy} href="/products?category=dairy-products" items={dairy} className={gap} />
+    <section className={`${gap} bg-brand text-white`}><div className="wrap grid items-center gap-9 py-12 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16"><div data-reveal><h2 className="display text-[30px] font-extrabold sm:text-[44px]">{t.loyaltyTitle}</h2><p className="mt-4 max-w-lg text-lg text-white/85">{t.loyaltyBody}</p><p className="mt-4 max-w-lg text-lg font-semibold text-turmeric">{ruleOn ? `${rule.earn_points} ${rule.earn_points === 1 ? t.points.replace(/s$/, "") : t.points} ${t.per} ${money(rule.earn_spend_cents)}. ${money(rule.redeem_cents_per_point)} ${t.eachPoint}.` : t.loyaltyPending}</p><div className="mt-7 flex flex-wrap gap-3"><Button asChild size="lg" variant="accent"><Link href="/account">{t.seeBalance}</Link></Button><Button asChild size="lg" className="bg-white/12 text-white hover:bg-white/20"><Link href="/loyalty">{t.howTitle}</Link></Button></div></div><div data-reveal className="grid justify-items-center lg:justify-items-end"><MemberCard name={name} me={me} t={t} /></div></div></section>
+    {at("loyalty") && <section className={`wrap ${gap}`}><Promo b={at("loyalty")} /></section>}
+    <section className={`wrap ${gap}`}><SectionHead title={t.serviceTitle} href="/services" link={t.services} /><ul data-stagger className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-card lg:grid-cols-4 [&>li]:border-line [&>li:nth-child(-n+2)]:border-b [&>li:nth-child(odd)]:border-r lg:[&>li]:border-b-0! lg:[&>li:not(:last-child)]:border-r">{([[Smartphone, t.reload], [Zap, t.electricity], [Droplets, t.water], [Wifi, t.telecom]] as const).map(([I, l]) => <li key={l}><Link href="/services" className="flex h-full flex-col gap-6 p-5 hover:bg-brand-soft sm:p-7"><I className="size-8 text-fresh" strokeWidth={1.5} /><b className="mt-auto text-lg leading-tight">{l}</b></Link></li>)}</ul><p className="mt-4 text-soft">{t.serviceAsk} {t.counterOnly}</p>{at("utility") && <div className="mt-4"><Promo b={at("utility")} /></div>}</section>
+    <SeenRail kind="recommend" className={gap} />
+    <section className={`wrap ${gap}`}><SectionHead title={t.visit} href="/contact" link={t.contact} /><Places /></section>
   </>;
 }
