@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cookie, CUSTOMER_COOKIE, clearLimit, randomToken, rateLimit, readCookie, sha256, verifySecret } from "../auth";
+import { cookie, CUSTOMER_COOKIE, clearLimit, hashSecret, randomToken, rateLimit, readCookie, sha256, verifySecret } from "../auth";
 import { all, first, insert, now, run, stmt, today, tx } from "../db";
 import { AppError, notFound } from "../error";
 import { json, route } from "../http";
@@ -92,6 +92,17 @@ export const publicRoutes = [
     const token = randomToken();
     await tx([stmt("DELETE FROM customer_sessions WHERE expires_at<?", now()), insert("customer_sessions", { token_hash: await sha256(token), customer_id: r!.id, expires_at: new Date(Date.now() + DAYS * 864e5).toISOString() })]);
     return json({ ok: true }, 200, { "set-cookie": cookie(CUSTOMER_COOKIE, token, DAYS * 86400, c.url.protocol === "https:") });
+  }),
+  route("POST", "/customer/pin", "customer", z.object({ current: z.string().regex(/^\d{6}$/, "PIN is 6 digits"), pin: z.string().regex(/^\d{6}$/, "PIN is 6 digits") }), async (c) => {
+    // Shares the sign-in cap, so a borrowed phone cannot be used to guess the old PIN.
+    await rateLimit(`cust:${c.customer.mobile}`, 5, 3600);
+    const r = await first("SELECT pin_hash FROM customers WHERE id=?", c.customer.id);
+    if (!(await verifySecret(c.body.current, r?.pin_hash))) throw new AppError(422, "BAD_PIN", "The current PIN is not correct.");
+    if (c.body.pin === c.body.current) throw new AppError(422, "SAME_PIN", "Choose a PIN different from the current one.");
+    const here = await sha256(readCookie(c.req.headers, CUSTOMER_COOKIE)!);
+    await tx([stmt("UPDATE customers SET pin_hash=? WHERE id=?", await hashSecret(c.body.pin), c.customer.id), stmt("DELETE FROM customer_sessions WHERE customer_id=? AND token_hash<>?", c.customer.id, here)]);
+    await clearLimit(`cust:${c.customer.mobile}`);
+    return { ok: true };
   }),
   route("POST", "/customer/logout", "public", async (c) => {
     const t = readCookie(c.req.headers, CUSTOMER_COOKIE);

@@ -78,8 +78,17 @@ export const loyaltyRoutes = [
     if (Object.keys(set).length) await tx([update("customers", c.params.id, set), pin ? stmt("DELETE FROM customer_sessions WHERE customer_id=?", c.params.id) : null, c.audit("customer.update", "customer", c.params.id, { fields: Object.keys(set) })]);
     return customerView(c.params.id);
   }),
-  route("POST", "/customers/:id/points", "loyalty.adjust", z.object({ points: z.number().int().refine((n) => n !== 0, "Enter points to add or remove"), reason: z.string().trim().min(3, "A reason is required").max(300), idempotency_key: zKey }), async (c) => {
-    const { points, reason } = c.body;
+  route("POST", "/customers/:id/points", "loyalty.adjust", z.object({ points: z.number().int().min(-10_000_000).max(10_000_000).refine((n) => n !== 0, "Enter points to add or remove").optional(), set_to: z.number().int().min(0).max(10_000_000).optional(), from: z.number().int().optional(), reason: z.string().trim().min(3, "A reason is required").max(300), idempotency_key: zKey }), async (c) => {
+    const { reason, set_to, from } = c.body;
+    let points = c.body.points;
+    if (set_to !== undefined) {
+      // A new balance is stored as the difference, so the history still adds up. If points moved since the screen was opened, staff must look again.
+      const has = (await customerView(c.params.id)).points_balance as number;
+      if (from !== undefined && from !== has) throw conflict(`The balance has changed to ${has} points. Check it and try again.`, "BALANCE_CHANGED");
+      points = set_to - has;
+      if (!points) throw bad(`The balance is already ${has} points.`);
+    }
+    if (!points) throw bad("Enter points to add or remove.");
     await tx([insert("loyalty_transactions", { id: uid(), customer_id: c.params.id, branch_id: null, at: now(), kind: "adjust", points, expires_on: null, ref_id: null, reason, user_id: c.user.id, unique_key: `adjust:${c.body.idempotency_key}` }), c.audit("loyalty.adjust", "customer", c.params.id, { points, reason })]);
     return customerView(c.params.id);
   }),
