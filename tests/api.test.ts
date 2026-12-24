@@ -61,6 +61,9 @@ test("products need a selling price and approval; MRP is never used as the price
   packs = packs.map(({ id, label, units, barcode, retail_cents }: J) => ({ id, label, units, barcode, retail_cents }));
   await owner.ok("PATCH", `/products/${ids.a}`, { ...full, retail_cents: 9500, wholesale_cents: 9000, packs });
   await inv.fails("DUPLICATE_BARCODE", "POST", "/products", { name: "Copy", barcode: "CASE-A" });
+  // A barcode scanned at the till is tied to a product without taking it off sale, and never to two products.
+  await owner.fails("DUPLICATE_BARCODE", "POST", `/products/${ids.b}/barcode`, { barcode: "4006381333931" }); await owner.ok("POST", `/products/${ids.b}/barcode`, { barcode: "4791234567891" }); await cash1.fails("FORBIDDEN", "POST", `/products/${ids.b}/barcode`, { barcode: "4791234567899" });
+  assert.equal((await owner.ok("GET", `/products/${ids.b}`)).barcode, "4791234567891");
   for (const x of ["a", "b", "rice"]) await owner.ok("POST", `/products/${ids[x]}/review`, { decision: "approve" });
   // An edit by someone without approval rights takes the product off sale
   const r = await inv.ok("PATCH", `/products/${ids.b}`, { name: "Beta", brand: "Test", pack_size: "1", retail_cents: 3000, packs: [] }); assert.equal(r.needs_approval, true);

@@ -51,7 +51,7 @@ export const adminRoutes = [
   route("GET", "/auth/me", "public", async (c) => {
     const u = await sessionUser(c.req.headers);
     if (!u) throw new AppError(401, "SIGN_IN", "Please sign in.");
-    return { user: u, branches: await all(`SELECT id,code,name FROM branches WHERE id IN (${marks(u.branches.length)}) ORDER BY code`, ...u.branches), business: await setting("business"), receipt: await setting("receipt"), tax: await setting("tax") };
+    return { user: u, branches: await all(`SELECT id,code,name FROM branches WHERE id IN (${marks(u.branches.length)}) ORDER BY code`, ...u.branches), business: await setting("business"), receipt: await setting("receipt"), tax: await setting("tax"), demo: !!(await first("SELECT EXISTS(SELECT 1 FROM stock_lots WHERE source='demo') OR EXISTS(SELECT 1 FROM sales WHERE id LIKE 'demo-%') d"))?.d };
   }),
   route("POST", "/auth/password", "staff", z.object({ current: z.string().min(1), next: zPass }), async (c) => {
     await rateLimit(`pw:${c.user.id}`, 8, 900);

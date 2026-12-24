@@ -1,5 +1,5 @@
 "use client";
-import { Banknote, Camera, CreditCard, Landmark, LayoutDashboard, Minus, Package, PauseCircle, Plus, Search, ShoppingCart, Trash2, UserPlus, UserRound, WifiOff, X, HandCoins } from "lucide-react";
+import { Banknote, Camera, CreditCard, Landmark, LayoutDashboard, Minus, Package, PauseCircle, Plus, ScanBarcode, Search, ShoppingCart, Trash2, UserPlus, UserRound, WifiOff, X, HandCoins } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,14 +7,15 @@ import { toast } from "sonner";
 import { Badge, Button, Empty, Field, Input, Modal, Notice, Switch } from "@/components/ui";
 import { media, newKey, useApi, when, type ApiError } from "@/lib/client";
 import { cn } from "@/lib/cn";
+import { fromShopCode, sameCode } from "@/lib/instore";
 import { amount, lineGross, money, parseCents, qtyText } from "@/lib/money";
 import { Brand } from "./shell";
-import { api, FormDialog, useApproval, useDebounced, type Any } from "./kit";
+import { act, api, FormDialog, ProductPicker, useApproval, useDebounced, type Any } from "./kit";
 import { ReceiptView } from "./receipt";
 import { Scanner } from "./scanner";
 import { useSession } from "./session";
 
-const fail = (m: string) => { toast.error(m); };
+const fail = (m: string) => { toast.error(m); return false; };
 interface Line { id: string; pid: string; pack: string | null; qty: number; level: "retail" | "wholesale"; custom: number | null; disc: number }
 interface Cart { key: string; lines: Line[]; disc: number; customer: Any | null; sent: boolean }
 const blank = (): Cart => ({ key: newKey(), lines: [], disc: 0, customer: null, sent: false });
@@ -25,7 +26,7 @@ export function Till() {
   const s = useSession(), slot = `ps-cart-${s.user.id}-${s.branch}`;
   const { data: cat, error, loading, reload } = useApi(`/pos/catalogue?branch=${s.branch}`);
   const [cart, setCart] = useState<Cart>(blank), [ready, setReady] = useState(""), [q, setQ] = useState(""), [cid, setCid] = useState(""), [shown, setShown] = useState(60);
-  const [view, setView] = useState<"" | "cart" | "pay" | "scan" | "held" | "customer" | "open" | "hold" | "disc">(""), [edit, setEdit] = useState<Line | null>(null), [sale, setSale] = useState<Any | null>(null), search = useRef<HTMLInputElement>(null);
+  const [view, setView] = useState<"" | "cart" | "pay" | "scan" | "held" | "customer" | "open" | "hold" | "disc" | "link">(""), [scan, setScan] = useState<{ pid?: string; pack?: string | null; unknown?: string; note?: string }>({}), [phone, setPhone] = useState(""), [edit, setEdit] = useState<Line | null>(null), [sale, setSale] = useState<Any | null>(null), search = useRef<HTMLInputElement>(null);
   useEffect(() => { let c = blank(); try { const v = JSON.parse(localStorage.getItem(slot) ?? ""); if (v?.key && Array.isArray(v.lines)) c = v; } catch { /* nothing saved */ } setCart(c); setReady(slot); }, [slot]);
   useEffect(() => { if (ready === slot) try { localStorage.setItem(slot, JSON.stringify(cart)); } catch { /* storage unavailable */ } }, [cart, ready, slot]);
 
@@ -44,14 +45,14 @@ export function Till() {
     if (inCart + 1000 * units > p.stock_milli && !(loose(p.uom) && inCart < p.stock_milli)) return fail(`Only ${qtyText(p.stock_milli)} of ${p.name} in stock.`);
     navigator.vibrate?.(15);
     setCart((c) => { const i = c.lines.findIndex((l) => l.pid === p.id && l.pack === (pack?.id ?? null) && l.level === "retail" && l.custom == null && !l.disc); return { ...c, lines: i >= 0 ? c.lines.map((l, j) => (j === i ? { ...l, qty: l.qty + 1000 } : l)) : [...c.lines, { id: newKey(), pid: p.id, pack: pack?.id ?? null, qty: 1000, level: "retail", custom: null, disc: 0 }] }; });
+    return true;
   }, [cart, cat]);
-  const code = useCallback((raw: string) => {
-    const c = raw.trim(); if (!c || !cat) return false;
-    const p = cat.products.find((x: Any) => x.barcode === c || x.sku.toLowerCase() === c.toLowerCase());
-    if (p) { add(p); return true; }
-    const k = cat.packs.find((x: Any) => x.barcode === c);
-    if (k && byId.get(k.product_id)) { add(byId.get(k.product_id)!, k); return true; }
-    return false;
+  /** Adds the product a barcode belongs to. Says "unknown" only when no product on sale has it. */
+  const code = useCallback((raw: string): "added" | "refused" | "unknown" => {
+    const c = raw.trim(); if (!c || !cat) return "refused";
+    const sku = fromShopCode(c) ?? c, p = cat.products.find((x: Any) => sameCode(x.barcode, c) || x.sku.toLowerCase() === sku.toLowerCase()), k = p ? null : cat.packs.find((x: Any) => sameCode(x.barcode, c) && byId.has(x.product_id)), hit = p ?? (k && byId.get(k.product_id));
+    if (!hit) { setScan({ unknown: c }); return "unknown"; }
+    const ok = add(hit, k ?? null); setScan(ok ? { pid: hit.id, pack: k?.id ?? null } : { note: `${hit.name} was not added` }); return ok ? "added" : "refused";
   }, [cat, add, byId]);
   // Bluetooth and USB scanners type fast and finish with Enter; people do not.
   useEffect(() => {
@@ -59,7 +60,7 @@ export function Till() {
     const f = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement; if (el.closest("input,textarea,select,[role=dialog]") || e.ctrlKey || e.metaKey) return;
       const t = performance.now(); if (t - at > 60) buf = ""; at = t;
-      if (e.key === "Enter") { if (buf.length >= 4) { e.preventDefault(); if (!code(buf)) toast.error(`No product has barcode ${buf}`); } buf = ""; } else if (e.key.length === 1) buf += e.key;
+      if (e.key === "Enter") { if (buf.length >= 4) { e.preventDefault(); if (code(buf) === "unknown") toast.error(`No product on sale has barcode ${buf}`); } buf = ""; } else if (e.key.length === 1) buf += e.key;
     };
     addEventListener("keydown", f); return () => removeEventListener("keydown", f);
   }, [code]);
@@ -81,10 +82,11 @@ export function Till() {
 
   return <div className="desk flex h-dvh flex-col bg-frame"><header className="flex min-h-16 items-center gap-1.5 px-2 text-white sm:gap-2 sm:px-4"><span className="mr-3 hidden min-w-0 lg:block"><Brand name={s.business.name ?? ""} /></span><Button asChild variant="ghost" size="icon" className="text-white hover:bg-white/10"><Link href={s.can("reports.view") ? "/admin" : "/admin/sales"} aria-label="Management"><LayoutDashboard className="size-5" /></Link></Button>
         {s.branches.length > 1 ? <select aria-label="Branch" value={s.branch} onChange={(e) => s.setBranch(e.target.value)} className="min-h-11 min-w-0 flex-1 truncate rounded-xl bg-white/10 px-3 font-semibold lg:mr-auto lg:max-w-60 [&>option]:text-black">{s.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select> : <p className="min-w-0 flex-1 truncate font-semibold lg:mr-auto">{s.branches[0].name}</p>}
+        {s.demo && <span className="rounded-lg border border-turmeric px-2 py-1 text-xs font-bold text-turmeric">DEMO</span>}
         {!s.online && <span role="status" className="flex items-center gap-1 rounded bg-[#b3341c] px-2 py-1 text-sm font-semibold"><WifiOff className="size-4" />Offline</span>}
         <Button variant="ghost" className="px-3 text-white hover:bg-white/10" onClick={() => setView("held")}><PauseCircle className="size-5 max-sm:hidden" />Held</Button><Button asChild variant="ghost" className="px-3 text-white hover:bg-white/10"><Link href="/admin/cash">{cat && !cat.session ? <span className="text-turmeric">Open drawer</span> : "Drawer"}</Link></Button><span className="hidden items-center gap-2.5 pl-2 lg:flex"><span className="grid size-9 place-items-center rounded-full bg-turmeric font-bold text-turmeric-ink">{s.user.name.slice(0, 1).toUpperCase()}</span><span className="text-sm leading-tight"><b className="block">{s.user.name}</b><span className="text-white/65">{s.user.role_name}</span></span></span></header>
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-3xl bg-paper lg:grid lg:grid-cols-[1fr_400px]"><div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="grid gap-3 p-3 pb-2 lg:px-5 lg:pt-4"><div className="flex gap-2"><form className="relative flex-1" onSubmit={(e) => { e.preventDefault(); if (code(q)) setQ(""); else if (list.length === 1) { add(list[0]); setQ(""); } else if (!list.length) toast.error("No product matches."); }}><Search className="pointer-events-none absolute left-3 top-3 size-5 text-soft" /><Input ref={search} type="search" aria-label="Search products" placeholder="Name, product ID or barcode" enterKeyHint="go" value={q} onChange={(e) => { setQ(e.target.value); setShown(60); }} className="pl-10" /></form><Button size="icon" aria-label="Scan with camera" onClick={() => setView("scan")}><Camera className="size-5" /></Button></div>
+      <div className="grid gap-3 p-3 pb-2 lg:px-5 lg:pt-4"><div className="flex gap-2"><form className="relative flex-1" onSubmit={(e) => { e.preventDefault(); const hit = /^\S{4,}$/.test(q.trim()) && (cat?.products.some((p: Any) => sameCode(p.barcode, q.trim()) || p.sku.toLowerCase() === (fromShopCode(q.trim()) ?? q.trim()).toLowerCase()) || cat?.packs.some((k: Any) => sameCode(k.barcode, q.trim()))); if (hit) { if (code(q) === "added") setQ(""); } else if (list.length === 1) { add(list[0]); setQ(""); } else if (!list.length) toast.error("No product matches."); }}><Search className="pointer-events-none absolute left-3 top-3 size-5 text-soft" /><Input ref={search} type="search" aria-label="Search products" placeholder="Name, product ID or barcode" enterKeyHint="go" value={q} onChange={(e) => { setQ(e.target.value); setShown(60); }} className="pl-10" /></form><Button size="icon" className="max-lg:hidden" aria-label="Scan with camera" onClick={() => { setScan({}); setView("scan"); }}><Camera className="size-5" /></Button></div>
         {(usedCats.length > 0 || quick) && <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">{[["", "All"], ...(quick ? [["quick", "Quick picks"]] : []), ...usedCats.map((c: Any) => [c.id, c.name])].map(([id, l]) => <button key={id} type="button" aria-pressed={cid === id} onClick={() => { setCid(id); setShown(60); }} className={cn("min-h-11 whitespace-nowrap rounded-full border border-line px-4 text-[15px] font-semibold transition-colors", cid === id ? "border-frame bg-frame text-white dark:border-turmeric dark:bg-turmeric dark:text-turmeric-ink" : "bg-card hover:border-soft")}>{l}</button>)}</div>}</div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-28 pt-1 lg:px-5 lg:pb-5">{error ? <Notice tone="bad">{error.message}</Notice> : loading && !cat ? <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6">{Array.from({ length: 12 }, (_, i) => <div key={i} className="skeleton aspect-[3/4]" />)}</div>
         : !cat?.products.length ? <Empty title="No products are on sale yet" action={s.can("products.view") && <Button asChild variant="outline"><Link href="/admin/products">Go to products</Link></Button>}>Set selling prices and approve products to see them here.</Empty> : !list.length ? <Empty title="No product matches">Check the spelling, or scan the barcode.</Empty>
@@ -93,21 +95,35 @@ export function Till() {
             <span className="flex flex-1 flex-col p-3"><span className="line-clamp-3 text-sm font-semibold leading-tight">{p.brand && p.brand !== p.name ? `${p.brand} ` : ""}{p.name}</span><span className="text-xs text-soft">{p.pack_size}</span><span className={cn("num mt-auto pt-1.5 text-[17px] font-bold", o != null && "text-chili")}>{amount(o != null ? Math.min(o, p.retail_cents) : p.retail_cents)}{loose(p.uom) && <small>/{p.uom}</small>}</span><span className={cn("num text-xs", out ? "text-chili" : "text-soft")}>{out ? "Out of stock" : `${qtyText(p.stock_milli)} left`}</span></span></button>
             {packs.map((k: Any) => <button key={k.id} type="button" disabled={p.stock_milli < k.units * 1000} onClick={() => add(p, k)} className="num min-h-11 border-t border-line px-2 text-left text-xs font-semibold hover:bg-sunk disabled:opacity-45">{k.label} ({k.units}) {amount(k.retail_cents)}</button>)}</li>; })}</ul>{list.length > shown && <div className="p-4 text-center"><Button variant="outline" onClick={() => setShown(shown + 120)}>Show more</Button></div>}</>}</div></div>
     <aside className="hidden min-h-0 flex-col overflow-hidden border-l border-line bg-card lg:flex" aria-label="Current bill"><p className="flex items-baseline justify-between px-4 pb-1 pt-4"><b className="text-xl tracking-tight">Current bill</b><span className="num text-soft">{count} {count === 1 ? "item" : "items"}</span></p>{Bill}</aside></div>
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card p-2 pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden"><Button size="lg" variant={count ? "accent" : "outline"} className="w-full justify-between text-lg" onClick={() => setView("cart")}><span className="flex items-center gap-2"><ShoppingCart className="size-5" />{count ? `${count} ${count === 1 ? "item" : "items"}` : "Bill is empty"}</span><motion.span key={total} initial={{ scale: 1.08 }} animate={{ scale: 1 }} className="num">{money(total)}</motion.span></Button></div>
+    <div className="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-line bg-card p-2 pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden"><Button size="lg" className="min-h-15 shrink-0 px-5 text-lg" onClick={() => { setScan({}); setView("scan"); }}><ScanBarcode className="size-6" />Scan</Button><Button size="lg" variant={count ? "accent" : "outline"} className="min-h-15 min-w-0 flex-1 justify-between px-4 text-lg" onClick={() => setView("cart")}><span className="flex items-center gap-2"><ShoppingCart className="size-5" />{count ? `${count} ${count === 1 ? "item" : "items"}` : "Empty"}</span><motion.span key={total} initial={{ scale: 1.08 }} animate={{ scale: 1 }} className="num">{money(total)}</motion.span></Button></div>
 
     {view === "cart" && <Modal open onClose={() => setView("")} title="Bill"><div className="-mx-5 -my-4 flex h-[75dvh] flex-col">{Bill}</div></Modal>}
-    {view === "scan" && <Scanner onClose={() => setView("")} onCode={(c) => { if (code(c)) toast.success("Added"); else toast.error(`No product has barcode ${c}`); }} />}
+    {view === "scan" && <Scanner title="Scan to bill" onClose={() => setView("")} onCode={code}><Scanned scan={scan} rows={rows} canLink={s.can("products.approve")} onLink={() => setView("link")} onQty={(l, d) => { if (d > 0) add(byId.get(l.pid)!, cat?.packs.find((x: Any) => x.id === l.pack) ?? null); else change((c) => ({ ...c, lines: l.qty <= 1000 ? c.lines.filter((x) => x.id !== l.id) : c.lines.map((x) => (x.id === l.id ? { ...x, qty: x.qty - 1000, disc: 0 } : x)) })); }} />
+      <Button size="lg" variant="accent" className="min-h-14 w-full justify-between text-lg" disabled={!count} onClick={() => setView("cart")}><span>View bill ({count})</span><span className="num">{money(total)}</span></Button></Scanner>}
+    {view === "link" && scan.unknown && <LinkBarcode code={scan.unknown} onClose={() => { setScan({}); setView("scan"); }} onDone={async () => { await reload(); setScan({ note: "Barcode saved. Scan the pack again to add it." }); setView("scan"); }} />}
     {view === "disc" && <FormDialog title="Bill discount" fields={[{ name: "disc", label: "Discount amount (Rs.)", kind: "money", full: true, hint: `Bill before discount: ${money(sub)}` }]} data={{ disc: cart.disc || null }} submit="Apply" onClose={() => setView("")} onSubmit={async (v) => { if ((v.disc ?? 0) > sub) throw new Error("That is more than the bill."); change((c) => ({ ...c, disc: v.disc ?? 0 })); }} />}
     {view === "open" && <FormDialog title="Open your cash drawer" description="Count the cash in the drawer before the first sale." submit="Open drawer" fields={[{ name: "opening_cents", label: "Opening cash (Rs.)", kind: "money", required: true, full: true }]} onClose={() => setView("")} onSubmit={async (v) => { await api("/cash/open", { body: v }); await reload(); toast.success("Drawer opened"); }} />}
     {view === "hold" && <FormDialog title="Hold this bill" submit="Hold" fields={[{ name: "label", label: "Name for this bill", required: true, full: true, placeholder: "Customer name or description" }]} data={{ label: cart.customer?.name ?? "" }} onClose={() => setView("")} onSubmit={async (v) => { await api("/held", { body: { label: v.label, cart: { lines: cart.lines, disc: cart.disc, customer: cart.customer } } }); setCart(blank()); toast.success("Bill held"); }} />}
     {view === "held" && <Held onClose={() => setView("")} busy={count > 0} onResume={(c) => { setCart({ ...blank(), ...c }); setView(innerWidth < 1024 ? "cart" : ""); }} />}
     {view === "customer" && <CustomerPick onClose={() => setView("")} onPick={(c) => { change((x) => ({ ...x, customer: c })); setView(""); }} />}
     {edit && <EditLine line={edit} p={byId.get(edit.pid)!} k={cat?.packs.find((x: Any) => x.id === edit.pack)} canDiscount={s.can("pos.discount")} price={priceOf({ ...edit, custom: null })} onClose={() => setEdit(null)} onSave={(l) => change((c) => ({ ...c, lines: c.lines.map((x) => (x.id === l.id ? l : x)) }))} />}
-    {view === "pay" && cat && <Checkout cart={cart} total={total} rule={cat.loyalty} onClose={() => setView("")} onSent={(v) => setCart((c) => ({ ...c, sent: v }))} onRefresh={reload} onDone={(r) => { setCart(blank()); setView(""); setSale(r); void reload(); }} />}
-    {sale && <Modal open onClose={() => { setSale(null); }} title={sale.change_cents > 0 ? `Change ${money(sale.change_cents)}` : "Sale complete"} description={sale.invoice_no} footer={<Button size="lg" className="w-full" onClick={() => setSale(null)}>Next customer</Button>}><ReceiptView s={sale} ctx={s} /></Modal>}
+    {view === "pay" && cat && <Checkout cart={cart} total={total} rule={cat.loyalty} onClose={() => setView("")} onSent={(v) => setCart((c) => ({ ...c, sent: v }))} onRefresh={reload} onDone={(r) => { setPhone(cart.customer?.mobile ?? ""); setCart(blank()); setView(""); setSale(r); void reload(); }} />}
+    {sale && <Modal open onClose={() => { setSale(null); }} title={sale.change_cents > 0 ? `Change ${money(sale.change_cents)}` : "Sale complete"} description={sale.invoice_no} footer={<Button size="lg" className="w-full" onClick={() => setSale(null)}>Next customer</Button>}><ReceiptView s={sale} ctx={s} staff phone={phone} /></Modal>}
   </div>;
 }
 
+type Row = { l: Line; p?: Any; k?: Any; price: number | null; gross: number };
+function Scanned({ scan, rows, canLink, onLink, onQty }: { scan: { pid?: string; pack?: string | null; unknown?: string; note?: string }; rows: Row[]; canLink: boolean; onLink: () => void; onQty: (l: Line, d: number) => void }) {
+  const r = scan.pid ? rows.find((x) => x.l.pid === scan.pid && x.l.pack === (scan.pack ?? null)) : null;
+  return <div role="status" className="min-h-16">{scan.unknown ? <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-soft px-4 py-3 text-amber-ink"><p className="min-w-0"><b className="num block truncate">{scan.unknown}</b><span className="text-sm">{fromShopCode(scan.unknown) ? "This product is not on sale yet." : canLink ? "No product on sale has this barcode yet." : "Not in the system. Ask a supervisor to add it."}</span></p>{canLink && !fromShopCode(scan.unknown) && <Button className="shrink-0" onClick={onLink}>Add it</Button>}</div>
+    : r?.p ? <div className="flex items-center gap-3"><p className="min-w-0 flex-1"><b className="line-clamp-2 leading-tight">{[r.p.brand !== r.p.name && r.p.brand, r.p.name].filter(Boolean).join(" ")}</b><span className="num text-sm text-soft">{r.k?.label ?? r.p.pack_size} {amount(r.price)}</span></p><Button variant="outline" size="icon" aria-label={`One less ${r.p.name}`} onClick={() => onQty(r.l, -1)}><Minus className="size-4" /></Button><b className="num min-w-8 text-center text-xl">{qtyText(r.l.qty)}</b><Button variant="outline" size="icon" aria-label={`One more ${r.p.name}`} onClick={() => onQty(r.l, 1)}><Plus className="size-4" /></Button></div>
+    : <p className="py-3 text-center text-soft">{scan.note ?? "Hold the barcode inside the frame. It is added by itself."}</p>}</div>;
+}
+/** First time a pack is scanned: say once which product it is, and the till knows it from then on. */
+function LinkBarcode({ code, onClose, onDone }: { code: string; onClose: () => void; onDone: () => Promise<void> }) {
+  const { data } = useApi<Any[]>("/products"), [p, setP] = useState<Any | null>(null), [busy, setBusy] = useState(false);
+  return <Modal open onClose={onClose} title="Which product is this?" description={`Barcode ${code}. You only do this once for each product.`} footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={!p} busy={busy} onClick={async () => { setBusy(true); if (await act(api(`/products/${p!.id}/barcode`, { body: { barcode: code } }), "Barcode saved")) await onDone(); else setBusy(false); }}>Save barcode</Button></>}><div className="min-h-72">{!data ? <div className="skeleton h-20" /> : <ProductPicker products={data} onPick={setP} label="Find the product" />}{p && <div className="mt-4 rounded-xl border border-line p-4"><b>{[p.brand !== p.name && p.brand, p.name].filter(Boolean).join(" ")}</b> <span className="text-soft">{p.pack_size}</span><span className="num block text-sm text-soft">{p.sku}</span>{!p.is_active && <p className="mt-2 text-sm text-amber-ink">Not on sale yet. Set its price and approve it before selling.</p>}{p.barcode && !sameCode(p.barcode, code) && <p className="mt-2 text-sm text-chili">This replaces its present barcode {p.barcode}.</p>}</div>}</div></Modal>;
+}
 function EditLine({ line, p, k, price, canDiscount, onClose, onSave }: { line: Line; p: Any; k?: Any; price: number | null; canDiscount: boolean; onClose: () => void; onSave: (l: Line) => void }) {
   const weigh = loose(p.uom) && !line.pack, src = k ?? p;
   return <FormDialog title={`${p.name}${k ? ` ${k.label}` : ""}`} submit="Update" onClose={onClose} fields={[{ name: "qty", label: weigh ? `Quantity (${p.uom})` : "Quantity", kind: "qty", required: true }, { name: "custom", label: "Custom price (Rs.)", kind: "money", hint: `Normal price ${amount(price)}${src.mrp_cents ? `, MRP ${amount(src.mrp_cents)}` : ""}. Needs approval.` }, ...(canDiscount ? [{ name: "disc", label: "Item discount (Rs.)", kind: "money" as const }] : []), ...(src.wholesale_cents ? [{ name: "wholesale", label: `Wholesale price ${amount(src.wholesale_cents)}`, kind: "switch" as const, hint: "Needs approval" }] : [])]} data={{ qty: line.qty, custom: line.custom, disc: line.disc || null, wholesale: line.level === "wholesale" }}

@@ -6,7 +6,7 @@ import { Toaster } from "sonner";
 import { Notice } from "@/components/ui";
 import { api, setApiBranch, type ApiError } from "@/lib/client";
 
-export interface Me { user: { id: string; name: string; username: string; role_id: string; role_name: string; rank: number; permissions: string[]; must_change_password: number }; branches: { id: string; code: string; name: string }[]; business: Record<string, string | null>; receipt: ReceiptSettings; tax: { enabled: boolean; label: string; registration_no: string } }
+export interface Me { user: { id: string; name: string; username: string; role_id: string; role_name: string; rank: number; permissions: string[]; must_change_password: number }; branches: { id: string; code: string; name: string }[]; business: Record<string, string | null>; receipt: ReceiptSettings; tax: { enabled: boolean; label: string; registration_no: string }; demo?: boolean }
 export interface ReceiptSettings { size: "58mm" | "80mm" | "A4"; language: "en" | "si" | "both"; tagline?: string; footer: string; footer_si: string; show_loyalty: boolean; show_logo: boolean; show_discounts: boolean; show_payments: boolean }
 interface S extends Me { branch: string; setBranch: (b: string) => void; can: (p: string) => boolean; theme: string; toggleTheme: () => void; refresh: () => Promise<void>; online: boolean }
 const Ctx = createContext<S | null>(null);

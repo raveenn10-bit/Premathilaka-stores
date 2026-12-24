@@ -6,12 +6,12 @@ import { json, route } from "../http";
 import { customerView, loyaltyRule, normalMobile } from "./loyalty";
 
 // Every public query names its columns. Cost, supplier, stock counts and unapproved prices are never selected.
-const IN_STOCK = (branch: string) => `EXISTS (SELECT 1 FROM stock_lots l JOIN branches b ON b.id=l.branch_id AND b.is_active=1 WHERE l.product_id=p.id AND l.qty_milli>0 AND (l.expiry IS NULL OR l.expiry>=?1) AND (${branch}='' OR l.branch_id=${branch}))`;
+const IN_STOCK = (branch: string) => `EXISTS (SELECT 1 FROM stock_lots l JOIN branches b ON b.id=l.branch_id AND b.is_active=1 WHERE l.source<>'demo' AND l.product_id=p.id AND l.qty_milli>0 AND (l.expiry IS NULL OR l.expiry>=?1) AND (${branch}='' OR l.branch_id=${branch}))`;
 const OFFER = "FROM promotions x WHERE x.product_id=p.id AND x.is_approved=1 AND x.show_on_web=1 AND x.branch_id IS NULL AND x.price_cents<p.retail_cents AND x.starts_on<=?1 AND x.ends_on>=?1";
 export const PUBLIC_PRODUCT = (branch = "''") => `p.id,p.slug,p.name,p.name_si,p.brand,p.pack_size,p.uom,p.description,p.description_si,p.is_featured,c.name category_name,c.name_si category_name_si,c.slug category_slug,
   CASE WHEN p.show_price_on_web=1 THEN p.retail_cents END price_cents,
   CASE WHEN p.show_price_on_web=1 THEN (SELECT MIN(price_cents) ${OFFER}) END offer_cents,
-  CASE WHEN p.show_price_on_web=1 THEN (SELECT MIN(ends_on) ${OFFER}) END offer_ends, CASE WHEN ${IN_STOCK(branch)} THEN 1 WHEN EXISTS (SELECT 1 FROM stock_lots l WHERE l.product_id=p.id) THEN 0 END in_stock,
+  CASE WHEN p.show_price_on_web=1 THEN (SELECT MIN(ends_on) ${OFFER}) END offer_ends, CASE WHEN ${IN_STOCK(branch)} THEN 1 WHEN EXISTS (SELECT 1 FROM stock_lots l WHERE l.source<>'demo' AND l.product_id=p.id) THEN 0 END in_stock,
   (SELECT r2_key FROM product_images i WHERE i.product_id=p.id AND i.status='approved' ORDER BY is_primary DESC LIMIT 1) image`;
 const FROM = "FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.show_on_web=1 AND p.is_active=1 AND p.status='approved'";
 
@@ -21,7 +21,7 @@ export interface ShopQuery { q?: string; category?: string; brand?: string; offe
 export async function shopProducts(o: ShopQuery = {}) {
   const words = (o.q ?? "").replace(/[%_]/g, "").trim().split(/\s+/).filter(Boolean).slice(0, 5), limit = Math.min(o.limit ?? 24, 60), off = Math.max(0, (o.page ?? 1) - 1) * limit;
   // Popularity is the number of bills an item appeared on in 90 days. Only the order is public, never the count.
-  const sold = "(SELECT COUNT(DISTINCT si.sale_id) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE si.product_id=p.id AND s.business_date>=date(?1,'-90 day'))";
+  const sold = "(SELECT COUNT(DISTINCT si.sale_id) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE si.product_id=p.id AND s.id NOT LIKE 'demo-%' AND s.business_date>=date(?1,'-90 day'))";
   const order = o.sort === "price" ? "price_cents IS NULL,COALESCE(offer_cents,price_cents),p.name" : o.sort === "price-desc" ? "COALESCE(offer_cents,price_cents) DESC,p.name" : o.sort === "name" ? "p.name" : o.popular || o.sort === "popular" ? `${sold} DESC,p.name` : "p.approved_at DESC,p.name";
   const where = `${FROM} AND NOT EXISTS (SELECT 1 FROM json_each(?2) w WHERE NOT (p.name LIKE '%'||w.value||'%' OR COALESCE(p.name_si,'') LIKE '%'||w.value||'%' OR COALESCE(p.brand,'') LIKE '%'||w.value||'%' OR COALESCE(p.pack_size,'') LIKE '%'||w.value||'%' OR COALESCE(c.name,'') LIKE '%'||w.value||'%' OR COALESCE(c.name_si,'') LIKE '%'||w.value||'%'))
     AND (?3='' OR c.slug=?3 OR c.parent_id=(SELECT id FROM categories WHERE slug=?3)) AND (?4='' OR p.brand=?4) AND (?5=0 OR p.is_featured=1) AND (?6=0 OR (p.show_price_on_web=1 AND EXISTS (SELECT 1 ${OFFER})))
@@ -33,7 +33,7 @@ export async function shopProducts(o: ShopQuery = {}) {
 export const shopProduct = (slug: string) => first<ShopProduct>(`SELECT ${PUBLIC_PRODUCT()} ${FROM} AND p.slug=?2`, today(), slug);
 export const shopImages = (id: string) => all<{ r2_key: string }>("SELECT r2_key FROM product_images WHERE product_id=? AND status='approved' ORDER BY is_primary DESC,created_at LIMIT 8", id);
 /** 1 in stock, 0 sold out, null never counted, per published branch. Quantities stay private. */
-export const shopAvailability = (id: string) => all<{ id: string; name: string; in_stock: 0 | 1 | null }>("SELECT b.id,b.name,CASE WHEN EXISTS (SELECT 1 FROM stock_lots l WHERE l.branch_id=b.id AND l.product_id=?1 AND l.qty_milli>0 AND (l.expiry IS NULL OR l.expiry>=?2)) THEN 1 WHEN EXISTS (SELECT 1 FROM stock_lots l WHERE l.product_id=?1) THEN 0 END in_stock FROM branches b WHERE b.is_active=1 AND b.show_on_web=1 ORDER BY b.code", id, today());
+export const shopAvailability = (id: string) => all<{ id: string; name: string; in_stock: 0 | 1 | null }>("SELECT b.id,b.name,CASE WHEN EXISTS (SELECT 1 FROM stock_lots l WHERE l.source<>'demo' AND l.branch_id=b.id AND l.product_id=?1 AND l.qty_milli>0 AND (l.expiry IS NULL OR l.expiry>=?2)) THEN 1 WHEN EXISTS (SELECT 1 FROM stock_lots l WHERE l.source<>'demo' AND l.product_id=?1) THEN 0 END in_stock FROM branches b WHERE b.is_active=1 AND b.show_on_web=1 ORDER BY b.code", id, today());
 export interface ShopCategory { slug: string; name: string; name_si: string | null; icon: string | null; n: number }
 export const shopCategories = () => all<ShopCategory>("SELECT c.slug,c.name,c.name_si,c.icon,(SELECT COUNT(*) FROM products p WHERE p.category_id=c.id AND p.show_on_web=1 AND p.is_active=1 AND p.status='approved') n FROM categories c WHERE c.is_active=1 AND c.parent_id IS NULL ORDER BY c.sort,c.name");
 export const shopBrands = () => all<{ brand: string }>("SELECT DISTINCT brand FROM products WHERE brand IS NOT NULL AND show_on_web=1 AND is_active=1 AND status='approved' ORDER BY brand");

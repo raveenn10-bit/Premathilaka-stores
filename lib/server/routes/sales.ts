@@ -305,6 +305,8 @@ export const salesRoutes = [
   route("GET", "/sales/:id", "pos.sell|sales.view", async (c) => {
     const r = (await receipt(c.params.id)) as Row;
     if (!c.user.branches.includes(r.branch_id)) throw notFound("Invoice");
+    // For the WhatsApp button. Staff only: the public bill page never carries it.
+    if (r.customer_id) r.customer_mobile = (await first("SELECT mobile FROM customers WHERE id=?", r.customer_id))?.mobile ?? null;
     return r;
   }),
   route("POST", "/sales/:id/refunds", "pos.sell|pos.refund", refundSchema, refund),

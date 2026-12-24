@@ -20,7 +20,7 @@ function Sale({ id, onClose }: { id: string; onClose: () => void }) {
   const left = data.items.some((i: Any) => i.returned_milli < i.qty_milli);
   if (back) return <Return sale={data} onClose={() => setBack(false)} onDone={() => { setBack(false); void reload(); }} />;
   return <Modal open onClose={onClose} title={data.invoice_no} description={`${data.branch_name}, ${when(data.at)}`} footer={left && <Button variant="danger" onClick={() => setBack(true)}>Return items</Button>}>
-    {data.refunds.map((f: Any) => <div key={f.refund_no} className="mb-3"><Notice>{f.refund_no}: returned {money(f.value_cents)}{f.money_cents > 0 && `, ${money(f.money_cents)} by ${f.method.replace("_", " ")}`}{f.credit_cents > 0 && `, ${money(f.credit_cents)} off credit`}{f.points_restored > 0 && `, ${f.points_restored} points given back`}. {f.reason}</Notice></div>)}<ReceiptView s={data} ctx={s} copy /></Modal>;
+    {data.refunds.map((f: Any) => <div key={f.refund_no} className="mb-3"><Notice>{f.refund_no}: returned {money(f.value_cents)}{f.money_cents > 0 && `, ${money(f.money_cents)} by ${f.method.replace("_", " ")}`}{f.credit_cents > 0 && `, ${money(f.credit_cents)} off credit`}{f.points_restored > 0 && `, ${f.points_restored} points given back`}. {f.reason}</Notice></div>)}<ReceiptView s={data} ctx={s} copy staff phone={data.customer_mobile ?? ""} /></Modal>;
 }
 function Return({ sale, onClose, onDone }: { sale: Any; onClose: () => void; onDone: () => void }) {
   const key = useKey(), [v, setV] = useState<Record<string, { q: string; ok: boolean }>>({}), [method, setMethod] = useState("cash"), [reason, setReason] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false), { withApproval, dialog } = useApproval();

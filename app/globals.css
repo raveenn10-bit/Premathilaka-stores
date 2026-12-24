@@ -111,6 +111,10 @@
 .rv-in { transition: opacity 0.6s ease-out, transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1); transition-delay: calc(var(--i, 0) * 55ms); }
 .later { content-visibility: auto; contain-intrinsic-size: auto 480px; }
 @supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) { [data-drift] { animation: parallax linear both; animation-timeline: view(); } @keyframes parallax { from { transform: scale(1.1) translateY(-3%); } to { transform: scale(1.1) translateY(3%); } } } }
+.scan-line { animation: scanline 1.8s ease-in-out infinite alternate; }
+@keyframes scanline { from { top: 12%; } to { top: 88%; } }
+.scan-hit { animation: scanhit 0.5s ease-out; }
+@keyframes scanhit { from { background: rgb(76 165 42 / 0.55); border-color: #7be05a; } }
 .page-in { animation: rise 0.28s ease-out; }
 .print-root { display: none; }
 @media print {

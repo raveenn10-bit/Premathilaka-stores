@@ -30,3 +30,10 @@ test("identity keeps distinct products apart, Sinhala included", () => {
   assert.notEqual(identityKey("Milk", "Choco-La", "40g"), identityKey("Milk", "Choco-La", "85g")); assert.notEqual(identityKey("රුලං"), identityKey("කුකීස්")); assert.notEqual(identityKey("Coke", null, "1.5L"), identityKey("Coke", null, "15L"));
 });
 test("GTIN check digits", () => { assert.ok(gtinOk("4006381333931")); assert.ok(!gtinOk("4006381333932")); assert.ok(gtinOk("96385074")); });
+
+test("labels made in the shop turn back into the same product", async () => {
+  const { shopCode, fromShopCode, sameCode } = await import("../lib/instore.ts"), { gtinOk } = await import("../lib/identity.ts"), seen = new Set();
+  for (let i = 1; i <= 3000; i++) { const sku = `PREM-${String(i).padStart(4, "0")}`, c = shopCode(sku)!; assert.ok(gtinOk(c) && c.length === 8); assert.equal(fromShopCode(c), sku); seen.add(c); }
+  assert.equal(seen.size, 3000); assert.equal(shopCode("ABC-1"), null); assert.equal(fromShopCode("20000000"), null); assert.equal(fromShopCode("4006381333931"), null);
+  assert.ok(sameCode("012345678905", "0012345678905")); assert.ok(!sameCode(null, "1")); assert.ok(!sameCode("4006381333931", "4006381333930"));
+});

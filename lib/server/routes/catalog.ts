@@ -89,6 +89,11 @@ export const catalogRoutes = [
     const ok = c.body.decision === "approve";
     await tx([update("products", p.id, ok ? { status: "approved", is_active: 1, approved_by: c.user.id, approved_at: now(), updated_at: now() } : { status: "rejected", is_active: 0, show_on_web: 0, show_price_on_web: 0, is_featured: 0, updated_at: now() }), c.audit(`product.${c.body.decision}`, "product", p.id, { note: c.body.note, retail_cents: p.retail_cents })]);
   }),
+  route("POST", "/products/:id/barcode", "products.approve", z.object({ barcode: z.string().trim().min(4).max(40).regex(/^[\x21-\x7e]+$/, "That is not a barcode") }), async (c) => {
+    const p = await product(c.params.id), b = c.body.barcode;
+    await barcodeFree([b, ...(await all("SELECT barcode FROM product_packs WHERE product_id=?", p.id)).map((k) => k.barcode)], p.id);
+    await tx([update("products", p.id, { barcode: b, updated_at: now() }), c.audit("product.update", "product", p.id, { changed: [{ field: "barcode", from: p.barcode, to: b }] })]);
+  }),
   route("POST", "/products/:id/visibility", "products.approve", z.object({ is_active: zBool, show_on_web: zBool, show_price_on_web: zBool, is_featured: zBool }), async (c) => {
     const p = await product(c.params.id);
     if (p.status !== "approved") throw conflict("Approve this product first.", "NOT_APPROVED");
