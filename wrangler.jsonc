@@ -11,9 +11,8 @@
     "binding": "ASSETS",
     "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*"]
   },
-  // Replace database_id with the value printed by `wrangler d1 create premathilaka-stores` (see docs/DEPLOYMENT.md).
   "d1_databases": [
-    { "binding": "DB", "database_name": "premathilaka-stores", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "premathilaka-stores", "database_id": "497c56f1-57bf-4231-9e30-74360388da67", "migrations_dir": "migrations" }
   ],
   // Photos are kept in D1. To use R2 instead, enable it on the account, create the bucket and add:
   // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "premathilaka-media" }],
