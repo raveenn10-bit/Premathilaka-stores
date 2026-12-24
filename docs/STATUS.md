@@ -38,7 +38,7 @@ The API tests include: the same bill sent five times at once, two tills selling 
 | Loyalty rates | Owner's decision and approval |
 | Pay&Go live payments | Merchant approval, keys and API reference (see PAYGO.md) |
 | Logo | The media pack's emblem is a concept. It is used for the app icon only, until approved. |
-| Product photos | 50 of 236 supplied (PREM-0001 to PREM-0050). They are generated previews of branded packs, held as pending until the owner compares them with the real packs. |
+| Product photos | 100 of 236 supplied (PREM-0001 to PREM-0100). They are generated previews of branded packs, held as pending until the owner compares them with the real packs. |
 | Real shop photos | From the owner. Current photographs are generated and illustrative. |
 
 ## Known limits
