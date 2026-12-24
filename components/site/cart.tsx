@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Button } from "@/components/ui";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/cn";
+import { fly } from "@/lib/fly";
 import { thumbUrl } from "@/lib/identity";
 import { money } from "@/lib/money";
 import type { Lang, Text } from "@/lib/site-text";
@@ -76,9 +77,9 @@ export function AddButton({ item, out, full }: { item: New; out?: boolean; full?
   useEffect(() => { if (done) { const x = setTimeout(() => setDone(false), 1400); return () => clearTimeout(x); } }, [done]);
   if (!ordering) return null;
   if (out) return <Button variant="outline" size={full ? "lg" : "md"} disabled className="w-full">{t.outStock}</Button>;
-  if (!full) return q ? <Stepper item={item} /> : <Button variant="outline" className="w-full border-brand/35 text-brand hover:border-brand hover:bg-brand hover:text-white" aria-label={`${t.addCart}: ${item.name}`} onClick={() => { setQty(item, 1); say(`${item.name}: ${t.added}`); }}><Plus className="size-4" />{t.add}</Button>;
+  if (!full) return q ? <Stepper item={item} /> : <Button variant="outline" className="w-full border-brand/35 text-brand hover:border-brand hover:bg-brand hover:text-white" aria-label={`${t.addCart}: ${item.name}`} onClick={(e) => { fly(e.currentTarget.closest("article")?.querySelector("img"), "[data-cart]"); setQty(item, 1); say(`${item.name}: ${t.added}`); }}><Plus className="size-4" />{t.add}</Button>;
   return <div className="flex flex-wrap gap-3"><div className="inline-flex items-center rounded-lg border border-line bg-card" role="group" aria-label={t.qty}><button type="button" aria-label={t.less} disabled={pick < 2} onClick={() => setPick(pick - 1)} className="grid size-13 place-items-center disabled:opacity-35"><Minus className="size-4" /></button><span className="num w-8 text-center text-lg font-bold" aria-live="polite">{pick}</span><button type="button" aria-label={t.more} onClick={() => setPick(Math.min(99, pick + 1))} className="grid size-13 place-items-center"><Plus className="size-4" /></button></div>
-    <Button size="lg" className="min-w-44 flex-1" onClick={() => { setQty(item, q + pick); setDone(true); setPick(1); say(`${item.name}: ${t.added}`); setTimeout(openCart, 350); }}>{done ? <><Check className="size-5" />{t.added}</> : <><ShoppingBag className="size-5" />{t.addCart}</>}</Button></div>;
+    <Button size="lg" className="min-w-44 flex-1" onClick={() => { fly(document.querySelector("main img[fetchpriority=high]"), "[data-cart]"); setQty(item, q + pick); setDone(true); setPick(1); say(`${item.name}: ${t.added}`); setTimeout(openCart, 800); }}>{done ? <><Check className="size-5" />{t.added}</> : <><ShoppingBag className="size-5" />{t.addCart}</>}</Button></div>;
 }
 export function WishButton({ id, name, label }: { id: string; name: string; label?: boolean }) {
   const { wish, toggleWish, t } = useShop(), on = wish.includes(id);

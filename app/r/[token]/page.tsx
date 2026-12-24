@@ -20,5 +20,5 @@ export default async function Page({ params }: { params: Promise<{ token: string
   if (sale) s = (await receipt(sale.id)) as Record<string, unknown>;
   else { const t = (await serviceView(sv!.id))!; s = Object.fromEntries(["service_no", "public_token", "at", "cashier", "branch_name", "branch_address", "branch_phone", "biller_name", "amount_cents", "service_charge_cents", "method", "provider_ref", "status", "mode"].map((k) => [k, t[k]])); s.account_no = String(t.account_no).replace(/.(?=.{4})/g, "•"); }
   const [business, rs, tax] = await Promise.all([setting<Record<string, string | null>>("business"), setting<ReceiptSettings>("receipt"), setting<{ enabled: boolean; label: string; registration_no: string }>("tax")]);
-  return <main className="desk mx-auto max-w-lg p-4 sm:py-10"><h1 className="mb-1 text-2xl font-bold tracking-tight">{business.name}</h1><p className="mb-5 text-soft">{String(s.invoice_no ?? s.service_no)}</p><ReceiptView s={s} ctx={{ business, receipt: rs, tax }} copy /></main>;
+  return <main className="desk mx-auto max-w-3xl p-4 sm:py-10"><h1 className="mb-1 text-2xl font-bold tracking-tight">{business.name}</h1><p className="mb-5 text-soft">{String(s.invoice_no ?? s.service_no)}</p><ReceiptView s={s} ctx={{ business, receipt: rs, tax }} copy /></main>;
 }

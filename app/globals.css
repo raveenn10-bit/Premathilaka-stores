@@ -38,7 +38,7 @@
 .nav-on { background: linear-gradient(90deg, rgb(253 181 21 / 0.24), rgb(253 181 21 / 0.08)); color: #ffc848 !important; }
 .nav-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
 .chart-in { animation: fade 0.5s ease-out; }
-.bar-in { transform-origin: left; animation: fill 0.6s cubic-bezier(0.2, 0.9, 0.25, 1); }
+.bar-in { transform-origin: left; animation: fill 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms + 0.25s); }
 [data-theme="dark"] {
   --paper: #0f1713; --card: #17211c; --sunk: #1e2a24; --ink: #edf2ec; --soft: #a3b1a8; --line: #2b3a32;
   --brand: #7fc79c; --brand-ink: #0c2217; --brand-soft: #21392c; --deep: #0a120e;
@@ -107,10 +107,41 @@
 .st-text[data-s="on"] > * { transform: none; }
 .st-text[data-s="on"] > :nth-child(2) { transition-delay: 0.07s; } .st-text[data-s="on"] > :nth-child(3) { transition-delay: 0.14s; }
 .leaf { animation: drift linear infinite; will-change: transform; }
-.rv { opacity: 0; transform: translateY(30px); }
-.rv-in { transition: opacity 0.6s ease-out, transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1); transition-delay: calc(var(--i, 0) * 55ms); }
+.rv { opacity: 0; transform: translateY(56px) scale(0.94); }
+.rv.rv-h { transform: translateX(-48px); }
+.rv-in { transition: opacity 0.6s ease-out, transform 0.85s cubic-bezier(0.18, 1.1, 0.3, 1) !important; transition-delay: calc(var(--i, 0) * 75ms) !important; }
+/* A thin gold line across the top that fills as the page is read. */
+.read-bar { display: none; }
+@supports (animation-timeline: scroll()) { @media (prefers-reduced-motion: no-preference) { .read-bar { display: block; position: fixed; inset: 0 0 auto; height: 3px; z-index: 45; background: linear-gradient(90deg, var(--fresh), var(--turmeric)); transform-origin: left; transform: scaleX(0); animation: read linear both; animation-timeline: scroll(); } } }
+@keyframes read { to { transform: scaleX(1); } }
+.site main article a > img, .site main article > div > img { transition-property: transform, opacity; }
+@media (hover: hover) { .site main article:hover img { animation: nod 0.7s ease-in-out; } }
+@keyframes nod { 30% { rotate: -3deg; } 65% { rotate: 2.5deg; } }
+/* Management and till: cards arrive one after another, charts draw themselves. */
+.desk main section, .desk main [data-card] { animation: card-in 0.55s cubic-bezier(0.18, 1.05, 0.3, 1) backwards; }
+.desk main :is(section, [data-card]):nth-child(2) { animation-delay: 0.07s; } .desk main :is(section, [data-card]):nth-child(3) { animation-delay: 0.14s; } .desk main :is(section, [data-card]):nth-child(4) { animation-delay: 0.21s; } .desk main :is(section, [data-card]):nth-child(5) { animation-delay: 0.28s; } .desk main :is(section, [data-card]):nth-child(n + 6) { animation-delay: 0.35s; }
+.desk main section section { animation: none; }
+@keyframes card-in { from { opacity: 0; transform: translateY(34px) scale(0.97); } }
+.desk main tbody tr:nth-child(-n + 14) { animation: row-in 0.4s ease-out backwards; }
+.desk main tbody tr:nth-child(2) { animation-delay: 0.04s; } .desk main tbody tr:nth-child(3) { animation-delay: 0.08s; } .desk main tbody tr:nth-child(4) { animation-delay: 0.12s; } .desk main tbody tr:nth-child(5) { animation-delay: 0.16s; } .desk main tbody tr:nth-child(6) { animation-delay: 0.2s; } .desk main tbody tr:nth-child(7) { animation-delay: 0.24s; } .desk main tbody tr:nth-child(8) { animation-delay: 0.28s; } .desk main tbody tr:nth-child(n + 9) { animation-delay: 0.32s; }
+@keyframes row-in { from { opacity: 0; transform: translateX(-18px); } }
+@media (hover: hover) { .desk main [data-card] { transition: translate 0.25s, box-shadow 0.25s; } .desk main [data-card]:hover { translate: 0 -4px; box-shadow: 0 18px 34px -18px rgb(13 21 17 / 0.4); } }
+.draw-in { animation: draw 1.3s cubic-bezier(0.45, 0.05, 0.3, 1) backwards 0.15s; }
+@keyframes draw { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% -2% -10% 0); } }
+.slice-in { animation: slice 0.9s cubic-bezier(0.3, 0.9, 0.3, 1) backwards; }
+@keyframes slice { from { stroke-dasharray: 0 100; } }
+.dot-live { animation: live 1.8s ease-out infinite; }
+@keyframes live { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--s2) 60%, transparent); } to { box-shadow: 0 0 0 14px transparent; } }
+.menu-in > li { animation: row-in 0.3s ease-out backwards; }
+.menu-in > li:nth-child(2) { animation-delay: 0.04s; } .menu-in > li:nth-child(3) { animation-delay: 0.08s; } .menu-in > li:nth-child(4) { animation-delay: 0.12s; } .menu-in > li:nth-child(5) { animation-delay: 0.16s; }
+.tile-in > li { animation: card-in 0.42s cubic-bezier(0.18, 1.05, 0.3, 1) backwards; animation-delay: calc(min(var(--i, 0), 17) * 28ms); }
 .later { content-visibility: auto; contain-intrinsic-size: auto 480px; }
 @supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) { [data-drift] { animation: parallax linear both; animation-timeline: view(); } @keyframes parallax { from { transform: scale(1.1) translateY(-3%); } to { transform: scale(1.1) translateY(3%); } } } }
+.wa-pulse::before, .wa-pulse::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: #1fa855; animation: wa-pulse 2.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite; }
+.wa-pulse::after { animation-delay: 1.2s; }
+@keyframes wa-pulse { 0% { transform: scale(1); opacity: 0.55; } 80%, 100% { transform: scale(1.75); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wa-pulse::before, .wa-pulse::after { display: none; } }
+@media print { .wa-pulse { display: none; } }
 .scan-line { animation: scanline 1.8s ease-in-out infinite alternate; }
 @keyframes scanline { from { top: 12%; } to { top: 88%; } }
 .scan-hit { animation: scanhit 0.5s ease-out; }
@@ -122,4 +153,4 @@
   .print-root { display: block !important; }
   html, body { background: #fff !important; }
 }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }

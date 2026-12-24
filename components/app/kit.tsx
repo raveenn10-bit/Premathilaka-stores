@@ -1,6 +1,7 @@
 "use client";
 import { Download, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { motion } from "motion/react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button, Empty, Field, Input, Modal, Notice, Select, Switch, Textarea } from "@/components/ui";
 import { api, exportXlsx, localDay, newKey, type ApiError } from "@/lib/client";
@@ -13,7 +14,13 @@ import { useSession } from "./session";
 export type Any = Record<string, any>;
 export const Page = ({ title, children, actions, intro }: { title: string; intro?: ReactNode; actions?: ReactNode; children: ReactNode }) => <><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-3xl">{title}</h1>{intro && <p className="mt-1 max-w-2xl text-soft">{intro}</p>}</div>{actions && <div className="flex flex-wrap gap-2">{actions}</div>}</div>{children}</>;
 export const Panel = ({ title, children, className, actions }: { title?: string; children: ReactNode; className?: string; actions?: ReactNode }) => <section className={cn("rounded-2xl border border-line bg-card", className)}>{title && <div className="flex min-h-12 items-center justify-between gap-3 px-4 pt-2 sm:px-5"><h2 className="font-bold">{title}</h2>{actions}</div>}{children}</section>;
-export const Tabs = ({ value, onChange, items }: { value: string; onChange: (v: string) => void; items: [string, string][] }) => <div role="tablist" className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-sunk p-1 [scrollbar-width:none]">{items.map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={v === value} onClick={() => onChange(v)} className={cn("min-h-11 whitespace-nowrap rounded-lg px-4 font-semibold text-soft transition-colors hover:text-ink", v === value && "bg-frame text-white hover:text-white dark:bg-turmeric dark:text-turmeric-ink")}>{l}</button>)}</div>;
+/** Counts up to a figure when it first appears or changes. What is left on screen is always the exact figure. */
+export function CountUp({ v, fmt }: { v: number; fmt: (v: number) => string }) {
+  const [n, setN] = useState(v), last = useRef(0);
+  useEffect(() => { const from = last.current; last.current = v; if (from === v || matchMedia("(prefers-reduced-motion: reduce)").matches) return setN(v); const t0 = performance.now(); let id = 0; const f = (t: number) => { const p = Math.min(1, Math.max(0, (t - t0) / 900)); setN(p < 1 ? Math.round(from + (v - from) * (1 - (1 - p) ** 4)) : v); if (p < 1) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); const end = setTimeout(() => setN(v), 1100); return () => { cancelAnimationFrame(id); clearTimeout(end); }; }, [v]);
+  return <><span aria-hidden="true">{fmt(n)}</span><span className="sr-only">{fmt(v)}</span></>;
+}
+export function Tabs({ value, onChange, items }: { value: string; onChange: (v: string) => void; items: [string, string][] }) { const id = useId(); return <div role="tablist" className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-sunk p-1 [scrollbar-width:none]">{items.map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={v === value} onClick={() => onChange(v)} className={cn("relative min-h-11 whitespace-nowrap rounded-lg px-4 font-semibold text-soft transition-colors hover:text-ink", v === value && "text-white hover:text-white dark:text-turmeric-ink")}>{v === value && <motion.span layoutId={id} transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-lg bg-frame dark:bg-turmeric" />}<span className="relative">{l}</span></button>)}</div>; }
 
 export interface Col { key: string; label: string; render?: (r: Any) => ReactNode; value?: (r: Any) => string | number | null; right?: boolean; hide?: boolean }
 export function DataTable({ rows, cols, onRow, search, name, empty, loading, error, selected, onSelect, filters, find = "" }: { find?: string; rows: Any[] | null; cols: Col[]; onRow?: (r: Any) => void; search?: string[]; name?: string; empty?: ReactNode; loading?: boolean; error?: ApiError | null; selected?: Set<string>; onSelect?: (s: Set<string>) => void; filters?: ReactNode }) {
