@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 
 export interface Bindings {
   DB: D1Database;
-  MEDIA: R2Bucket;
+  MEDIA?: R2Bucket;
   SETUP_TOKEN?: string;
   PAYGO_API_KEY?: string;
   PAYGO_WEBHOOK_SECRET?: string;

@@ -38,7 +38,7 @@ Open `/setup`, enter the token and create the first administrator. The database 
 
 ## Stack
 
-Next.js App Router API and React, run on Workers by [vinext](https://github.com/cloudflare/vinext) (Cloudflare's current recommendation for new Next.js projects), Tailwind CSS, shadcn-style components on Radix, Motion, D1 and R2.
+Next.js App Router API and React, run on Workers by [vinext](https://github.com/cloudflare/vinext) (Cloudflare's current recommendation for new Next.js projects), Tailwind CSS, shadcn-style components on Radix, Motion and D1.
 
 ## Documents
 

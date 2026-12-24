@@ -18,6 +18,7 @@
     "test": "npm run test:unit && node scripts/run-e2e.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --local --persist-to .wrangler/state",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "cf:deploy": "npm run db:migrate:remote && vinext-cloudflare deploy --config dist/server/wrangler.json",
     "deploy": "npm run build && vinext-cloudflare deploy --config dist/server/wrangler.json"
   },
   "dependencies": {

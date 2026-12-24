@@ -15,6 +15,7 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "premathilaka-stores", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "premathilaka-media" }],
+  // Photos are kept in D1. To use R2 instead, enable it on the account, create the bucket and add:
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "premathilaka-media" }],
   "observability": { "enabled": true }
 }

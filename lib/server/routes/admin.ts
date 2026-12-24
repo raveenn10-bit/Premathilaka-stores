@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { can, checkPassword, clearLimit, cookie, createSession, hashSecret, rateLimit, readCookie, rolesList, sameBytes, sessionUser, sha256, STAFF_COOKIE, verifySecret } from "../auth";
 import { all, bindings, first, insert, insertMany, now, run, setting, stmt, today, tx, uid, update, type Row } from "../db";
+import { putMedia } from "../media";
 import { AppError, bad, conflict, notFound } from "../error";
 import { zBool, json, marks, route, zCents, zDate, zId, zKey, zOpt } from "../http";
 import { readImage } from "./catalog";
@@ -93,7 +94,7 @@ export const adminRoutes = [
     if (!p.success) throw bad(`${p.error.issues[0].path.join(".")}: ${p.error.issues[0].message}`);
     await tx([stmt("UPDATE settings SET value=?,updated_at=?,updated_by=? WHERE key=?", JSON.stringify(p.data), now(), c.user.id, c.params.key), c.audit("settings.save", "settings", c.params.key, p.data)]);
   }),
-  route("POST", "/media", "website.manage|settings.manage", async (c) => { const img = await readImage(c.req), key = `site/${uid()}.${img.ext}`; await bindings().MEDIA.put(key, img.data, { httpMetadata: { contentType: img.type } }); await c.audit("media.upload", "media", key).run(); return { key }; }),
+  route("POST", "/media", "website.manage|settings.manage", async (c) => { const img = await readImage(c.req), key = `site/${uid()}.${img.ext}`; await putMedia(key, img.data, img.type); await c.audit("media.upload", "media", key).run(); return { key }; }),
   route("GET", "/banners", "website.manage", () => all("SELECT * FROM banners ORDER BY sort,created_at DESC")),
   ...["POST", "PATCH"].map((m) => route(m, m === "POST" ? "/banners" : "/banners/:id", "website.manage", z.object({ title: z.string().trim().min(1).max(120), title_si: zOpt(120), body: zOpt(300), body_si: zOpt(300), link: z.string().trim().max(300).regex(/^(\/(?!\/)|https:\/\/)/, "Start with / or https://").nullish().or(z.literal("")).transform((v) => v || null), r2_key: zOpt(200), sort: z.number().int().default(0), is_approved: zBool.default(false) }), async (c) => { const id = m === "POST" ? uid() : c.params.id; await tx([m === "POST" ? insert("banners", { id, ...c.body, created_at: now() }) : update("banners", id, c.body), c.audit("banner.save", "banner", id)]); return { id }; })),
   route("DELETE", "/banners/:id", "website.manage", async (c) => { await tx([stmt("DELETE FROM banners WHERE id=?", c.params.id), c.audit("banner.delete", "banner", c.params.id)]); }),

@@ -2,7 +2,8 @@ import { z } from "zod";
 import { gtinOk, identityKey, slugify } from "../../identity";
 import { parseCents, parseE5 } from "../../money";
 import { can } from "../auth";
-import { all, bindings, first, insert, insertMany, now, stmt, tx, uid, update, type Row } from "../db";
+import { all, first, insert, insertMany, now, stmt, tx, uid, update, type Row } from "../db";
+import { deleteMedia, putMedia } from "../media";
 import { AppError, bad, conflict, notFound } from "../error";
 import { zBool, route, zCents, zDate, zId, zOpt } from "../http";
 
@@ -95,7 +96,7 @@ export const catalogRoutes = [
     await product(c.params.id);
     const img = await readImage(c.req);
     const id = uid(), key = `products/${c.params.id}/${id}.${img.ext}`;
-    await bindings().MEDIA.put(key, img.data, { httpMetadata: { contentType: img.type } });
+    await putMedia(key, img.data, img.type);
     const direct = can(c.user, "products.approve");
     await tx([direct ? stmt("UPDATE product_images SET is_primary=0 WHERE product_id=?", c.params.id) : null, insert("product_images", { id, product_id: c.params.id, r2_key: key, status: direct ? "approved" : "pending", is_primary: direct, uploaded_by: c.user.id, created_at: now() }), c.audit("image.upload", "product", c.params.id, { key })]);
     return { id, key, status: direct ? "approved" : "pending" };
@@ -107,7 +108,7 @@ export const catalogRoutes = [
     await tx([
       a === "primary" || a === "approve" ? stmt("UPDATE product_images SET is_primary=0 WHERE product_id=?", i.product_id) : null,
       a === "delete" ? stmt("DELETE FROM product_images WHERE id=?", i.id) : update("product_images", i.id, { status: a === "reject" ? "rejected" : "approved", is_primary: a !== "reject" }), c.audit(`image.${a}`, "product", i.product_id, { key: i.r2_key })]);
-    if (a === "delete") await bindings().MEDIA.delete(i.r2_key);
+    if (a === "delete") await deleteMedia(i.r2_key);
   }),
 
   route("GET", "/categories", "staff", () => all("SELECT c.*,(SELECT COUNT(*) FROM products p WHERE p.category_id=c.id) products FROM categories c ORDER BY sort,name")),

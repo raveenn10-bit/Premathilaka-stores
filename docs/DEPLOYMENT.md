@@ -5,10 +5,15 @@
 ```sh
 npx wrangler login
 npx wrangler d1 create premathilaka-stores
-npx wrangler r2 bucket create premathilaka-media
 ```
 
-Put the printed `database_id` into `wrangler.jsonc`. R2 must be enabled on the Cloudflare account first.
+Put the printed `database_id` into `wrangler.jsonc`. Photos are stored in D1, so R2 is not needed. It can be added later (see the note in `wrangler.jsonc`); photos already in D1 keep working.
+
+The site must run on Cloudflare Workers. It cannot run on Vercel, because the database and server code use the Workers runtime.
+
+### Deploying from GitHub
+
+In the Cloudflare dashboard, create a Worker from this repository. Build command `npm run build`, deploy command `npm run cf:deploy`, branch `main`. Each push then updates the database tables and the site.
 
 ## 2. Create the tables
 
@@ -36,7 +41,7 @@ npx wrangler secret delete SETUP_TOKEN
 | `PAYGO_API_KEY` | Later | Pay&Go key |
 | `PAYGO_WEBHOOK_SECRET` | Later | Checks that Pay&Go webhooks are genuine |
 
-`DB` (D1), `MEDIA` (R2) and `ASSETS` are bindings in `wrangler.jsonc`, not secrets.
+`DB` (D1) and `ASSETS` are bindings in `wrangler.jsonc`, not secrets.
 
 ## 4. Domain
 

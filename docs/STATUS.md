@@ -1,6 +1,6 @@
 # Status and test report
 
-Tested on 24 December 2026 against the production build, running locally on Cloudflare's own runtime (workerd) with a real D1 and R2 emulation. It has not yet been deployed or tested on the live Cloudflare network, on physical phones, or with printers and scanners.
+Tested on 24 December 2026 against the production build, running locally on Cloudflare's own runtime (workerd) with a real D1 emulation. It has not yet been deployed or tested on the live Cloudflare network, on physical phones, or with printers and scanners.
 
 ## Results
 
@@ -31,7 +31,7 @@ The API tests include: the same bill sent five times at once, two tills selling 
 
 | Item | Needed |
 | --- | --- |
-| Live site | Cloudflare account, D1 and R2 created, domain |
+| Live site | Cloudflare account, D1 created, domain |
 | Selling prices | None are in the product file. Each product needs one before it can be sold. |
 | Barcodes, categories, opening stock | Not in the product file |
 | Branch names and addresses | From the owner |
