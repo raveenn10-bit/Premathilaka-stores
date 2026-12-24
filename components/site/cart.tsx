@@ -1,5 +1,4 @@
 "use client";
-import { AnimatePresence, motion } from "motion/react";
 import { Check, Heart, Minus, Plus, ShoppingBag, ShoppingBasket, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -7,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Button } from "@/components/ui";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/cn";
-import { mediaUrl } from "@/lib/identity";
+import { thumbUrl } from "@/lib/identity";
 import { money } from "@/lib/money";
 import type { Lang, Text } from "@/lib/site-text";
 import { Sheet } from "./sheet";
@@ -51,13 +50,13 @@ export function useChecked(on: boolean) {
 }
 export function Lines({ r }: { r: Checked | null }) {
   const { items, t, setQty } = useShop();
-  return <ul className="divide-y divide-line"><AnimatePresence initial={false}>{items.map((i) => {
+  return <ul className="divide-y divide-line">{items.map((i) => {
     const c = r?.items.find((x) => x.id === i.id), bad = c && (!c.ok || c.in_stock === 0);
-    return <motion.li key={i.id} layout exit={{ opacity: 0, x: 24 }} transition={{ duration: 0.18 }} className="grid grid-cols-[72px_1fr] gap-x-4 py-4">
-      <span className="grid size-[72px] place-items-center overflow-hidden rounded-lg border border-line bg-white">{i.image ? <img src={mediaUrl(i.image)} alt="" width={72} height={72} className={cn("size-full object-contain p-1", bad && "opacity-40")} /> : <ShoppingBasket className="size-7 text-brand/30" strokeWidth={1.4} />}</span>
+    return <li key={i.id} className="grid grid-cols-[72px_1fr] gap-x-4 py-4">
+      <span className="grid size-[72px] place-items-center overflow-hidden rounded-lg border border-line bg-white">{i.image ? <img src={thumbUrl(i.image)} alt="" width={72} height={72} className={cn("size-full object-contain p-1", bad && "opacity-40")} /> : <ShoppingBasket className="size-7 text-brand/30" strokeWidth={1.4} />}</span>
       <div className="min-w-0"><div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{i.slug ? <Link href={`/products/${i.slug}`} className="hover:underline">{i.name}</Link> : i.name}</p>{i.detail && <p className="text-sm text-soft">{i.detail}</p>}</div><button type="button" onClick={() => setQty(i, 0)} aria-label={`${t.remove}: ${i.name}`} className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-lg text-soft hover:bg-sunk hover:text-chili"><Trash2 className="size-4" /></button></div>
         {bad ? <p className="mt-1 text-sm font-semibold text-chili">{c.ok ? t.outStock : t.gone}</p> : <div className="mt-1 flex items-center justify-between gap-2"><Stepper item={i} /><b className="num">{i.price == null ? <span className="text-sm">{t.askPrice}</span> : money(i.price * i.qty)}</b></div>}</div>
-    </motion.li>; })}</AnimatePresence></ul>;
+    </li>; })}</ul>;
 }
 function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { items, count, t, ordering } = useShop(), { r, changed, failed } = useChecked(open), rough = items.reduce((a, i) => a + (i.price ?? 0) * i.qty, 0), total = r?.total_cents ?? rough;
@@ -70,7 +69,7 @@ function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 export function Stepper({ item, big }: { item: New; big?: boolean }) {
   const { items, setQty, t } = useShop(), q = items.find((x) => x.id === item.id)?.qty ?? 0, b = cn("grid shrink-0 place-items-center transition-colors hover:bg-brand-soft", big ? "size-12" : "size-11");
-  return <div className="inline-flex items-center overflow-hidden rounded-lg border border-line bg-card" role="group" aria-label={`${t.qty}: ${item.name}`}><button type="button" className={b} aria-label={t.less} onClick={() => setQty(item, q - 1)}><Minus className="size-4" /></button><span className="relative grid h-6 w-7 place-items-center overflow-hidden"><AnimatePresence mode="popLayout" initial={false}><motion.span key={q} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -14, opacity: 0 }} transition={{ duration: 0.16 }} className="num font-bold">{q}</motion.span></AnimatePresence></span><button type="button" className={b} aria-label={t.more} onClick={() => setQty(item, q + 1)}><Plus className="size-4" /></button></div>;
+  return <div className="inline-flex items-center overflow-hidden rounded-lg border border-line bg-card" role="group" aria-label={`${t.qty}: ${item.name}`}><button type="button" className={b} aria-label={t.less} onClick={() => setQty(item, q - 1)}><Minus className="size-4" /></button><span className="relative grid h-6 w-7 place-items-center overflow-hidden"><span key={q} className="num tick font-bold">{q}</span></span><button type="button" className={b} aria-label={t.more} onClick={() => setQty(item, q + 1)}><Plus className="size-4" /></button></div>;
 }
 export function AddButton({ item, out, full }: { item: New; out?: boolean; full?: boolean }) {
   const { items, setQty, t, ordering, say, openCart } = useShop(), q = items.find((x) => x.id === item.id)?.qty ?? 0, [pick, setPick] = useState(1), [done, setDone] = useState(false);
@@ -83,5 +82,5 @@ export function AddButton({ item, out, full }: { item: New; out?: boolean; full?
 }
 export function WishButton({ id, name, label }: { id: string; name: string; label?: boolean }) {
   const { wish, toggleWish, t } = useShop(), on = wish.includes(id);
-  return <button type="button" aria-pressed={on} aria-label={`${on ? t.unsave : t.save}: ${name}`} onClick={() => toggleWish(id)} className={cn("grid place-items-center", label ? "inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold hover:bg-sunk" : "size-11")}><motion.span key={String(on)} initial={{ scale: 0.7 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}><Heart className={cn("size-5", on ? "fill-chili text-chili" : "text-ink/60")} /></motion.span>{label && (on ? t.unsave : t.save)}</button>;
+  return <button type="button" aria-pressed={on} aria-label={`${on ? t.unsave : t.save}: ${name}`} onClick={() => toggleWish(id)} className={cn("grid place-items-center", label ? "inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold hover:bg-sunk" : "size-11")}><span key={String(on)} className="pop"><Heart className={cn("size-5", on ? "fill-chili text-chili" : "text-ink/60")} /></span>{label && (on ? t.unsave : t.save)}</button>;
 }

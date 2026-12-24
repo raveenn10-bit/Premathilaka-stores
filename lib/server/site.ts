@@ -5,7 +5,7 @@ import { sessionCustomer } from "./auth";
 import { first, setting } from "./db";
 
 export interface Business { name: string; name_si: string | null; address: string | null; phone: string | null; whatsapp: string | null; facebook: string | null; logo_key: string | null }
-export interface Website { about: string; about_si: string; ordering_enabled: boolean; pickup_enabled?: boolean; delivery_enabled?: boolean; delivery_note?: string; delivery_note_si?: string }
+export interface Website { about: string; about_si: string; ordering_enabled: boolean; pickup_enabled?: boolean; delivery_enabled?: boolean; showcase_enabled?: boolean; delivery_note?: string; delivery_note_si?: string }
 export const site = cache(async () => {
   const jar = await cookies(), lang: Lang = jar.get("lang")?.value === "si" ? "si" : "en";
   const [business, website] = await Promise.all([setting<Business>("business"), setting<Website>("website")]);

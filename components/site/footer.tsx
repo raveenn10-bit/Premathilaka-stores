@@ -8,7 +8,7 @@ import { maps } from "./parts";
 export async function Footer({ cats }: { cats: { slug: string; name: string }[] }) {
   const [{ t, business: b, name }, branches] = await Promise.all([site(), shopBranches()]);
   const places = branches.length ? branches.map((x) => ({ id: x.id, text: x.address, url: x.map_url || maps(x.address) })) : b.address ? [{ id: "main", text: b.address, url: maps(b.address) }] : [], hours = branches.find((x) => x.hours)?.hours;
-  const round = "grid size-13 place-items-center rounded-full bg-sunk transition-colors hover:bg-brand hover:text-white", box = "flex min-h-13 w-full items-center gap-5 rounded-lg px-4 py-2.5", link = "inline-flex min-h-10 items-center text-soft hover:text-ink hover:underline", h = "display text-[21px] font-bold sm:text-2xl";
+  const round = "grid size-13 place-items-center rounded-full bg-sunk transition-[background-color,color,translate] hover:-translate-y-1 hover:bg-brand hover:text-white", box = "flex min-h-13 w-full items-center gap-5 rounded-lg px-4 py-2.5", link = "inline-flex min-h-10 items-center text-soft hover:text-ink hover:underline", h = "display text-[21px] font-bold sm:text-2xl";
   return <footer className="mt-20 border-t border-line bg-card pb-24 sm:mt-28 lg:pb-0"><div className="wrap">
     <nav aria-label={t.catsT} className="border-b border-line py-9 sm:py-12"><h2 className={h}>{t.catsT}</h2><ul className="snap-row -mx-5 mt-3 gap-7 px-5">{cats.map((c) => <li key={c.slug} className="shrink-0"><Link href={`/products?category=${c.slug}`} className={`${link} whitespace-nowrap text-[15px]`}>{c.name}</Link></li>)}</ul></nav>
     <div className="mx-auto grid max-w-[620px] justify-items-center pt-12 sm:pt-16">

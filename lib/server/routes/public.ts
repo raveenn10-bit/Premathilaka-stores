@@ -38,8 +38,23 @@ export interface ShopCategory { slug: string; name: string; name_si: string | nu
 export const shopCategories = () => all<ShopCategory>("SELECT c.slug,c.name,c.name_si,c.icon,(SELECT COUNT(*) FROM products p WHERE p.category_id=c.id AND p.show_on_web=1 AND p.is_active=1 AND p.status='approved') n FROM categories c WHERE c.is_active=1 AND c.parent_id IS NULL ORDER BY c.sort,c.name");
 export const shopBrands = () => all<{ brand: string }>("SELECT DISTINCT brand FROM products WHERE brand IS NOT NULL AND show_on_web=1 AND is_active=1 AND status='approved' ORDER BY brand");
 export const shopBranches = () => all<{ id: string; name: string; address: string; phone: string | null; whatsapp: string | null; hours: string | null; map_url: string | null }>("SELECT id,name,address,phone,whatsapp,hours,map_url FROM branches WHERE is_active=1 AND show_on_web=1 ORDER BY code");
-export interface ShopBanner { id: string; placement: string; tone: "light" | "cream" | "dark"; title: string; title_si: string | null; body: string | null; body_si: string | null; cta: string | null; cta_si: string | null; link: string | null; r2_key: string | null; mobile_key: string | null }
-export const shopBanners = () => all<ShopBanner>("SELECT id,placement,tone,title,title_si,body,body_si,cta,cta_si,link,r2_key,mobile_key FROM banners WHERE is_approved=1 AND (starts_on IS NULL OR starts_on<=?1) AND (ends_on IS NULL OR ends_on>=?1) ORDER BY sort,created_at DESC LIMIT 40", today());
+/** Photographed goods that have no confirmed selling price yet. Name, brand, pack and photo only: never a price, cost or stock. */
+export interface Showcase { id: string; name: string; name_si: string | null; brand: string | null; pack_size: string | null; category_slug: string; image: string }
+// The invoice did not say what these are, so their photos are guesses. They wait for the owner to name them.
+const UNNAMED = JSON.stringify([84, 85, 86, 87, 100, 202, 203, 206, 207, 208, 215, 216, 218].map((n) => `PREM-${String(n).padStart(4, "0")}`));
+export const shopShowcase = (o: { q?: string; category?: string; brand?: string; per?: number } = {}) => all<Showcase>(`SELECT id,name,name_si,brand,pack_size,category_slug,image FROM (SELECT p.id,p.sku,p.name,p.name_si,p.brand,p.pack_size,c.slug category_slug,c.sort csort,i.r2_key image,ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY p.sku) k
+  FROM products p JOIN categories c ON c.id=p.category_id AND c.is_active=1 JOIN product_images i ON i.product_id=p.id AND i.status='approved' AND i.is_primary=1
+  WHERE p.is_active=0 AND p.status='unverified' AND p.name NOT LIKE '%unclear%' AND p.sku NOT IN (SELECT value FROM json_each(?1)) AND (?2='' OR p.name LIKE '%'||?2||'%' OR COALESCE(p.brand,'') LIKE '%'||?2||'%' OR c.name LIKE '%'||?2||'%' OR COALESCE(c.name_si,'') LIKE '%'||?2||'%') AND (?3='' OR c.slug=?3) AND (?4='' OR p.brand=?4)) WHERE k<=?5 ORDER BY csort,sku`,
+  UNNAMED, (o.q ?? "").replace(/[%_]/g, "").trim().slice(0, 60), o.category ?? "", o.brand ?? "", o.per ?? 60);
+/** Keeps public, non-personal results for a few seconds so a busy home page does not repeat the same queries. */
+const kept = new Map<string, { at: number; v: unknown }>();
+export async function brief<T>(key: string, get: () => Promise<T>, ms = 20_000): Promise<T> {
+  const h = kept.get(key);
+  if (h && Date.now() - h.at < ms) return h.v as T;
+  const v = await get(); if (kept.size > 200) kept.clear(); kept.set(key, { at: Date.now(), v }); return v;
+}
+export interface ShopBanner { id: string; placement: string; tone: "light" | "cream" | "dark"; title: string; title_si: string | null; body: string | null; body_si: string | null; cta: string | null; cta_si: string | null; link: string | null; r2_key: string | null; mobile_key: string | null; word: string | null }
+export const shopBanners = () => all<ShopBanner>("SELECT id,placement,tone,title,title_si,body,body_si,cta,cta_si,link,r2_key,mobile_key,word FROM banners WHERE is_approved=1 AND (starts_on IS NULL OR starts_on<=?1) AND (ends_on IS NULL OR ends_on>=?1) ORDER BY sort,created_at DESC LIMIT 40", today());
 export const shopBillers = () => all<{ name: string; category: string }>("SELECT name,category FROM billers WHERE is_active=1 AND show_on_web=1 ORDER BY category,name");
 
 const DAYS = 14;
