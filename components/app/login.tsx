@@ -1,0 +1,28 @@
+"use client";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Button, Field, Input, Notice } from "@/components/ui";
+import { api, type ApiError } from "@/lib/client";
+
+const Frame = ({ title, children }: { title: string; children: ReactNode }) => <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[1fr_1.1fr] lg:grid-rows-1"><div className="relative isolate flex min-h-44 items-start overflow-hidden bg-[#efeae0] p-6 text-[#1b4332] lg:p-14"><img src="/images/hero-1-sm.webp" alt="" className="absolute inset-0 -z-10 size-full object-cover object-right" /><p className="display text-3xl lg:text-6xl">Premathilaka<br />Stores</p></div><main className="grid content-center px-6 py-10 lg:px-20"><div className="w-full max-w-sm"><h1 className="mb-6 text-3xl font-bold">{title}</h1>{children}</div></main></div>;
+function useSubmit(fn: (v: Record<string, string>) => Promise<void>) {
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  return { busy, err: err && <Notice tone="bad">{err}</Notice>, submit: async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; setBusy(true); setErr(""); try { await fn(v); } catch (x) { setErr((x as ApiError).message); } setBusy(false); } };
+}
+export function Login() {
+  const sp = useSearchParams(), [change, setChange] = useState(sp.get("change") === "1"), [cur, setCur] = useState("");
+  const go = () => { const n = sp.get("next") ?? "/admin"; location.href = /^\/(admin|pos)(\/|$)/.test(n) ? n : "/admin"; };
+  useEffect(() => { api("/auth/setup").then((r) => { if (r.needed) location.replace("/setup"); }).catch(() => {}); }, []);
+  const a = useSubmit(async (v) => { const r = await api("/auth/login", { body: v }); if (r.must_change_password) { setCur(v.password); setChange(true); } else go(); });
+  const b = useSubmit(async (v) => { if (v.next !== v.again) throw new Error("The two passwords do not match."); await api("/auth/password", { body: { current: cur || v.current, next: v.next } }); go(); });
+  if (change) return <Frame title="Choose your password"><form key="c" onSubmit={b.submit} className="grid gap-4">{b.err}{!cur && <Field label="Current password">{(id) => <Input id={id} name="current" type="password" autoComplete="current-password" required />}</Field>}<Field label="New password" hint="At least 10 characters">{(id) => <Input id={id} name="next" type="password" autoComplete="new-password" minLength={10} required />}</Field><Field label="New password again">{(id) => <Input id={id} name="again" type="password" autoComplete="new-password" required />}</Field><Button type="submit" size="lg" busy={b.busy}>Save password</Button></form></Frame>;
+  return <Frame title="Staff sign in"><form key="l" onSubmit={a.submit} className="grid gap-4">{a.err}<Field label="Username">{(id) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" required />}</Field><Field label="Password">{(id) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}</Field><Button type="submit" size="lg" busy={a.busy}>Sign in</Button></form></Frame>;
+}
+export function Setup() {
+  const [st, setSt] = useState<{ needed: boolean; configured: boolean } | null>(null);
+  useEffect(() => { api("/auth/setup").then(setSt).catch(() => {}); }, []);
+  const f = useSubmit(async (v) => { await api("/auth/setup", { body: v }); location.href = "/admin/settings"; });
+  if (!st) return <Frame title="First-time setup"><div className="skeleton h-40" /></Frame>;
+  if (!st.needed) return <Frame title="Setup is complete"><Button asChild size="lg"><a href="/login">Sign in</a></Button></Frame>;
+  return <Frame title="Create the first administrator">{st.configured ? <form onSubmit={f.submit} className="grid gap-4">{f.err}<Field label="Setup token" hint="The SETUP_TOKEN secret set in Cloudflare">{(id) => <Input id={id} name="token" type="password" autoComplete="off" required />}</Field><Field label="Your name">{(id) => <Input id={id} name="name" autoComplete="name" required />}</Field><Field label="Username">{(id) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" required />}</Field><Field label="Password" hint="At least 10 characters">{(id) => <Input id={id} name="password" type="password" autoComplete="new-password" minLength={10} required />}</Field><Button type="submit" size="lg" busy={f.busy}>Create administrator</Button></form> : <Notice>Set the SETUP_TOKEN secret (24 characters or more) in Cloudflare, then reload this page. See docs/DEPLOYMENT.md.</Notice>}</Frame>;
+}

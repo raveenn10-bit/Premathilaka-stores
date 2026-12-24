@@ -1,0 +1,61 @@
+{
+  "name": "premathilaka-stores",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "wrangler dev --config dist/server/wrangler.json --persist-to .wrangler/state",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings app components lib tests scripts",
+    "test:unit": "node --test tests/unit.test.ts",
+    "test:e2e": "node scripts/run-e2e.mjs",
+    "test:ui": "node scripts/run-e2e.mjs tests/ui-check.mjs",
+    "test": "npm run test:unit && node scripts/run-e2e.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --persist-to .wrangler/state",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "deploy": "npm run build && vinext-cloudflare deploy --config dist/server/wrangler.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/noto-sans-sinhala": "^5.3.1",
+    "@fontsource/abhaya-libre": "^5.3.1",
+    "@vinext/cloudflare": "^1.5.1",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "jsbarcode": "^3.12.3",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "radix-ui": "^1.9.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-server-dom-webpack": "^19.3.1",
+    "read-excel-file": "^9.3.32",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "vinext": "^1.4.9",
+    "write-excel-file": "^4.1.23",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.4",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "oxlint": "^1.99.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "wrangler": "^4.177.0"
+  }
+}

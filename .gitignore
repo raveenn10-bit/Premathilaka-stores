@@ -1,0 +1,19 @@
+node_modules
+dist/
+.next
+.vinext/
+.wrangler/
+.cloudflare/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+.dev.vars*
+!.dev.vars.example
+test-shots/
+# Private business records: supplier invoices, purchase costs, customer data, database dumps
+/private/
+*.csv
+*.xls
+*.xlsx
+*.sql.gz
+/backups/

@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local work. Never commit real values.
+# One-time secret for creating the first administrator (24 characters or more).
+SETUP_TOKEN=
+# Pay&Go: leave empty to stay in manual mode.
+PAYGO_MODE=off
+PAYGO_API_KEY=
+PAYGO_WEBHOOK_SECRET=

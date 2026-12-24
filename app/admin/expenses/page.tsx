@@ -1,0 +1,15 @@
+"use client";
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { act, api, Confirm, DataTable, DateRange, FormDialog, Page, useKey, type Any } from "@/components/app/kit";
+import { useSession } from "@/components/app/session";
+import { Badge, Button, Empty } from "@/components/ui";
+import { localDay, useApi } from "@/lib/client";
+import { amount } from "@/lib/money";
+export default function Expenses() {
+  const s = useSession(), [r, setR] = useState([`${localDay().slice(0, 8)}01`, localDay()]), { data, loading, error, reload } = useApi<Any[]>(`/expenses?branch=${s.branch}&from=${r[0]}&to=${r[1]}`), [add, setAdd] = useState(false), [v, setV] = useState<Any | null>(null);
+  return <Page title="Expenses" actions={<Button onClick={() => (s.branch === "all" ? toast.error("Choose a branch at the top first.") : setAdd(true))}><Plus className="size-4" />Add an expense</Button>}><div className="mb-4"><DateRange from={r[0]} to={r[1]} onChange={(a, b) => setR([a, b])} /></div><DataTable rows={data} loading={loading} error={error} name="Expenses" search={["category", "note"]} onRow={(x) => !x.voided_at && setV(x)} empty={<Empty title="No expenses in these dates" />} cols={[{ key: "category", label: "Category", render: (x) => <span className={x.voided_at ? "line-through" : ""}>{x.category}</span>, value: (x) => x.category }, { key: "business_date", label: "Date" }, { key: "branch_name", label: "Branch" }, { key: "method", label: "Paid by", render: (x) => x.method.replace("_", " ") }, { key: "note", label: "Note" }, { key: "st", label: "Status", render: (x) => (x.voided_at ? <Badge>Voided</Badge> : <Badge tone="good">Recorded</Badge>), value: (x) => (x.voided_at ? "Voided" : "Recorded") }, { key: "amount_cents", label: "Amount", right: true, render: (x) => amount(x.amount_cents), value: (x) => x.amount_cents / 100 }]} />
+    {add && <Add onClose={() => setAdd(false)} onDone={reload} />}{v && <Confirm title={`Void ${v.category}?`} body={`Rs. ${amount(v.amount_cents)} will no longer count as an expense.${v.method === "cash" ? " The cash goes back into your drawer." : ""}`} action="Void expense" danger onClose={() => setV(null)} onYes={async () => { await act(api(`/expenses/${v.id}/void`, { method: "POST" }), "Expense voided"); await reload(); }} />}</Page>;
+}
+function Add({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<void> }) { const key = useKey(); return <FormDialog title="Add an expense" data={{ business_date: localDay(), method: "cash" }} onClose={onClose} fields={[{ name: "category", label: "Category", required: true, placeholder: "Electricity, wages, transport" }, { name: "amount_cents", label: "Amount (Rs.)", kind: "money", required: true }, { name: "business_date", label: "Date", kind: "date", required: true }, { name: "method", label: "Paid by", kind: "select", required: true, options: [["cash", "Cash from my drawer"], ["bank_transfer", "Bank transfer"], ["card", "Card"]] }, { name: "note", label: "Note", full: true }]} onSubmit={async (v) => { await api("/expenses", { body: { ...v, idempotency_key: key } }); await onDone(); }} />; }
