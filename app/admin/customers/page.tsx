@@ -1,5 +1,6 @@
 "use client";
 import { UserPlus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { api, DataTable, FormDialog, Page, Panel, Tabs, useDebounced, useKey, type Any, type F } from "@/components/app/kit";
 import { useSession } from "@/components/app/session";
@@ -9,7 +10,7 @@ import { amount, money } from "@/lib/money";
 
 const KIND: Record<string, string> = { earn: "Earned", bonus: "Bonus", redeem: "Used", expire: "Expired", adjust: "Adjusted", earn_reversal: "Taken back on return", redeem_reversal: "Given back on return" };
 export default function Customers() {
-  const s = useSession(), [q, setQ] = useState(""), d = useDebounced(q.trim()), { data, loading, error, reload } = useApi<Any[]>(`/customers?q=${encodeURIComponent(d)}`), cfg = useApi("/loyalty/config"), [e, setE] = useState<Any | null>(null), [open, setOpen] = useState("");
+  const s = useSession(), sp = useSearchParams(), [q, setQ] = useState(sp.get("q") ?? ""), d = useDebounced(q.trim()), { data, loading, error, reload } = useApi<Any[]>(`/customers?q=${encodeURIComponent(d)}`), cfg = useApi("/loyalty/config"), [e, setE] = useState<Any | null>(null), [open, setOpen] = useState("");
   const fields: F[] = [{ name: "mobile", label: "Mobile number", kind: "tel", required: true }, { name: "name", label: "Name", required: true }, { name: "birthday", label: "Birthday", kind: "date" }, { name: "group_id", label: "Customer group", kind: "select", options: (cfg.data?.groups ?? []).map((g: Any) => [g.id, g.name]) }, { name: "email", label: "Email" }, { name: "address", label: "Address" }, { name: "pin", label: e?.id ? "New 6-digit PIN" : "6-digit PIN", kind: "password", hint: "The customer types this to see points online" }, ...(s.can("customers.credit") ? [{ name: "credit_limit_cents", label: "Credit limit (Rs.)", kind: "money" as const }] : [])];
   const save = async (v: Any) => { const b = { ...v }; if (b.credit_limit_cents == null) delete b.credit_limit_cents; await api(e?.id ? `/customers/${e.id}` : "/customers", { method: e?.id ? "PATCH" : "POST", body: b }); await reload(); };
   return <Page title="Customers" actions={<Button onClick={() => setE({})}><UserPlus className="size-4" />Register</Button>}><Input type="search" aria-label="Search customers" placeholder="Mobile, name or member number" className="mb-4 max-w-md" value={q} onChange={(x) => setQ(x.target.value)} />

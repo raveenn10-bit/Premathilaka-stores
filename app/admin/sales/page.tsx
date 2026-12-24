@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { act, api, DataTable, DateRange, Page, Panel, useApproval, useKey, type Any } from "@/components/app/kit";
 import { ReceiptView } from "@/components/app/receipt";
@@ -8,7 +9,7 @@ import { localDay, useApi, when, type ApiError } from "@/lib/client";
 import { amount, money, parseMilli, qtyText } from "@/lib/money";
 
 export default function Sales() {
-  const s = useSession(), [r, setR] = useState([localDay(), localDay()]), [q, setQ] = useState(""), [find, setFind] = useState(""), { data, loading, error, reload } = useApi<Any[]>(`/sales?branch=${s.branch}&from=${r[0]}&to=${r[1]}&q=${encodeURIComponent(find)}`), [open, setOpen] = useState<string | null>(null);
+  const s = useSession(), [r, setR] = useState([localDay(), localDay()]), sp = useSearchParams(), [q, setQ] = useState(sp.get("q") ?? ""), [find, setFind] = useState(sp.get("q") ?? ""), { data, loading, error, reload } = useApi<Any[]>(`/sales?branch=${s.branch}&from=${r[0]}&to=${r[1]}&q=${encodeURIComponent(find)}`), [open, setOpen] = useState<string | null>(null);
   return <Page title="Sales & returns" intro="Find a bill to reprint it or take items back."><div className="mb-4 grid gap-3"><form className="flex max-w-md gap-2" onSubmit={(e) => { e.preventDefault(); setFind(q.trim()); }}><Input type="search" aria-label="Invoice number" placeholder="Invoice number, any date" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setFind(""); }} /><Button type="submit" variant="outline">Find</Button></form>{!find && <DateRange from={r[0]} to={r[1]} onChange={(a, b) => setR([a, b])} />}</div>
     <DataTable rows={data} loading={loading} error={error} name="Sales" onRow={(x) => setOpen(x.id)} empty={<Empty title={find ? "No invoice with that number" : "No sales in these dates"} />} cols={[{ key: "invoice_no", label: "Invoice" }, { key: "at", label: "Time", render: (x) => <span className="num whitespace-nowrap">{when(x.at)}</span>, value: (x) => when(x.at) }, { key: "branch_name", label: "Branch", hide: s.branch !== "all" }, { key: "customer_name", label: "Customer" }, { key: "cashier", label: "Cashier" }, { key: "methods", label: "Paid by", render: (x) => x.methods?.replace(/_/g, " ").replace(/,/g, ", ") ?? "Points" }, { key: "refunded_cents", label: "Returned", right: true, render: (x) => (x.refunded_cents ? <Badge tone="bad">{amount(x.refunded_cents)}</Badge> : "—"), value: (x) => x.refunded_cents / 100 }, { key: "total_cents", label: "Total", right: true, render: (x) => <b>{amount(x.total_cents)}</b>, value: (x) => x.total_cents / 100 }]} />
     {open && <Sale id={open} onClose={() => { setOpen(null); void reload(); }} />}</Page>;

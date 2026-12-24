@@ -5,7 +5,7 @@ import { Dialog as D, Slot, Switch as S } from "radix-ui";
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-const button = cva("inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold transition-[background-color,border-color,transform,opacity] duration-150 active:scale-[.98] disabled:pointer-events-none disabled:opacity-50", {
+const button = cva("inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition-[background-color,border-color,transform,opacity] duration-150 active:scale-[.98] disabled:pointer-events-none disabled:opacity-50", {
   variants: {
     variant: {
       primary: "bg-brand text-brand-ink hover:opacity-90", accent: "bg-turmeric text-turmeric-ink hover:brightness-95", outline: "border border-line bg-card text-ink hover:bg-sunk",
@@ -32,11 +32,11 @@ export function Switch({ checked, onChange, label, hint, disabled }: { checked: 
     <S.Root id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} className="h-7 w-12 shrink-0 rounded-full bg-line p-0.5 transition-colors data-[state=checked]:bg-brand disabled:opacity-50"><S.Thumb className="block size-6 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-5 dark:data-[state=checked]:bg-deep" /></S.Root></div>;
 }
 const tones = { neutral: "bg-sunk text-soft", good: "bg-brand-soft text-brand", warn: "bg-amber-soft text-amber-ink", bad: "bg-chili-soft text-chili" };
-export const Badge = ({ tone = "neutral", children }: { tone?: keyof typeof tones; children: ReactNode }) => <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold", tones[tone])}>{children}</span>;
+export const Badge = ({ tone = "neutral", children }: { tone?: keyof typeof tones; children: ReactNode }) => <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold leading-none", tones[tone])}>{children}</span>;
 export function Modal({ open, onClose, title, description, children, footer, wide }: { open: boolean; onClose: () => void; title: string; description?: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   return <D.Root open={open} onOpenChange={(o) => !o && onClose()}><D.Portal>
     <D.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-[rise_.15s]" />
-    <D.Content aria-describedby={description ? undefined : ""} className={cn("fixed inset-x-0 bottom-0 z-50 flex max-h-[94dvh] flex-col rounded-t-2xl bg-card text-ink shadow-2xl data-[state=open]:animate-[rise_.22s_ease-out] sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-32px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl", wide ? "sm:max-w-4xl" : "sm:max-w-lg")}>
+    <D.Content aria-describedby={description ? undefined : ""} className={cn("fixed inset-x-0 bottom-0 z-50 flex max-h-[94dvh] flex-col rounded-t-2xl bg-card text-ink shadow-2xl data-[state=open]:animate-[rise_.22s_ease-out] sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-32px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl", wide ? "sm:max-w-4xl" : "sm:max-w-lg")}>
       <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-3.5"><div><D.Title className="pt-1.5 text-lg font-bold leading-tight">{title}</D.Title>{description && <D.Description className="mt-0.5 text-sm text-soft">{description}</D.Description>}</div><D.Close asChild><Button variant="ghost" size="icon" aria-label="Close" className="-mr-2"><X className="size-5" /></Button></D.Close></div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
       {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">{footer}</div>}

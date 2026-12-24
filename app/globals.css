@@ -25,6 +25,20 @@
 :root:has(.site) :focus-visible { outline-color: var(--fresh); }
 .site .display { letter-spacing: -0.035em; line-height: 1.08; }
 .site :lang(si) .display, :lang(si) .site .display { letter-spacing: 0; line-height: 1.35; }
+/* Management, till and staff sign-in: a near-black green frame around a light work area, gold for the one thing to press. */
+:root:has(.desk) {
+  --paper: #f4f5f1; --card: #ffffff; --sunk: #f1f3ed; --ink: #131a16; --soft: #5b665f; --line: #e5e8e0; --frame: #0d1511;
+  --brand: #0b5a33; --brand-ink: #ffffff; --brand-soft: #e5f2e2; --deep: #0d1511; --turmeric: #fdb515; --turmeric-ink: #1b1500; --s5: #98a29c;
+  --ff-sans: "Jakarta", "Noto Sans Sinhala Variable", system-ui, sans-serif;
+}
+:root[data-theme="dark"]:has(.desk) {
+  --paper: #111815; --card: #19221d; --sunk: #222d27; --ink: #edf2ec; --soft: #a3b1a8; --line: #2b3731; --frame: #080d0a;
+  --brand: #7fc79c; --brand-ink: #0c2217; --brand-soft: #21392c; --deep: #080d0a; --s5: #7d8982;
+}
+.nav-on { background: linear-gradient(90deg, rgb(253 181 21 / 0.24), rgb(253 181 21 / 0.08)); color: #ffc848 !important; }
+.nav-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
+.chart-in { animation: fade 0.5s ease-out; }
+.bar-in { transform-origin: left; animation: fill 0.6s cubic-bezier(0.2, 0.9, 0.25, 1); }
 [data-theme="dark"] {
   --paper: #0f1713; --card: #17211c; --sunk: #1e2a24; --ink: #edf2ec; --soft: #a3b1a8; --line: #2b3a32;
   --brand: #7fc79c; --brand-ink: #0c2217; --brand-soft: #21392c; --deep: #0a120e;
@@ -36,7 +50,7 @@
   --color-paper: var(--paper); --color-card: var(--card); --color-sunk: var(--sunk); --color-ink: var(--ink); --color-soft: var(--soft); --color-line: var(--line);
   --color-brand: var(--brand); --color-brand-ink: var(--brand-ink); --color-brand-soft: var(--brand-soft); --color-deep: var(--deep);
   --color-turmeric: var(--turmeric); --color-turmeric-ink: var(--turmeric-ink); --color-chili: var(--chili); --color-chili-soft: var(--chili-soft); --color-amber-soft: var(--amber-soft); --color-amber-ink: var(--amber-ink);
-  --color-fresh: var(--fresh); --font-sans: var(--ff-sans); --font-display: var(--ff-display);
+  --color-fresh: var(--fresh); --color-frame: var(--frame); --font-sans: var(--ff-sans); --font-display: var(--ff-display);
   --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
 }
 @layer base {
