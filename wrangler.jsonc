@@ -12,7 +12,7 @@
     "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "premathilaka-stores", "database_id": "497c56f1-57bf-4231-9e30-74360388da67", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "premathilaka-stores", "database_id": "fa8ceedb-d508-4c2f-bdb7-a83917d51638", "migrations_dir": "migrations" }
   ],
   // Photos are kept in D1. To use R2 instead, enable it on the account, create the bucket and add:
   // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "premathilaka-media" }],

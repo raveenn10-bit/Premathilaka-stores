@@ -13,7 +13,7 @@ The site must run on Cloudflare Workers. It cannot run on Vercel, because the da
 
 ### Deploying from GitHub
 
-In the Cloudflare dashboard, create a Worker from this repository. Build command `npm run build`, deploy command `npm run cf:deploy`, branch `main`. Each push then updates the database tables and the site.
+In the Cloudflare dashboard, create a Worker from this repository. Build command `npm run build`, deploy command `npm run cf:deploy`, branch `main`. Each push then updates the site. When a push adds a file to `migrations/`, run `npm run db:migrate:remote` first: the token Cloudflare creates for builds has no D1 permission by default.
 
 ## 2. Create the tables
 
