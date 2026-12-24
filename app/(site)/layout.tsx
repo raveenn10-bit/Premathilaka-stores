@@ -16,7 +16,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   preload("/fonts/jakarta.woff2", { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   return <Motion><ShopProvider t={t} lang={lang} whatsapp={b.whatsapp ?? ""} ordering={website.ordering_enabled && !!b.whatsapp} branch={branches.some((x) => x.id === branch) ? branch : ""}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-    <Header name={name} logo={b.logo_key ? `/media/${b.logo_key}` : "/images/logo-mark.webp"} cats={names} branches={branches.map(({ id, name: n }) => ({ id, name: n }))} phone={b.phone ? { href: `tel:${b.phone}`, text: telText(b.phone) } : null} wa={b.whatsapp ? waLink(b.whatsapp) : null} me={me && { name: me.name, points: me.points }} />
+    <Header name={name} logo={b.logo_key ? `/media/${b.logo_key}` : "/images/shop/logo-mark.webp"} cats={names} branches={branches.map(({ id, name: n }) => ({ id, name: n }))} phone={b.phone ? { href: `tel:${b.phone}`, text: telText(b.phone) } : null} wa={b.whatsapp ? waLink(b.whatsapp) : null} me={me && { name: me.name, points: me.points }} />
     <main id="main" className="min-h-[60vh]"><PageIn>{children}</PageIn></main>
     <Footer cats={names} />
   </ShopProvider></Motion>;
