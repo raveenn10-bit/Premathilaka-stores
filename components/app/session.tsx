@@ -40,10 +40,10 @@ export function AppProvider({ children, single }: { children: ReactNode; single?
     return () => { clearInterval(id); on.forEach((e) => removeEventListener(e, touch)); document.removeEventListener("visibilitychange", check); };
   }, [hasPin, shut, lock]);
   const v = useMemo<S | null>(() => me && { ...me, branch, theme, online, refresh, lock, setBranch: (b) => { setApiBranch(b); store.set("ps-branch", b); setB(b); }, can: (p) => me.user.permissions.includes("*") || me.user.permissions.includes(p), toggleTheme: () => { const n = theme === "dark" ? "light" : "dark"; store.set("ps-theme", n); setTheme(n); } }, [me, branch, theme, online, refresh, lock]);
-  const reopen = useCallback(() => void refresh(), [refresh]);
+  const [entered, setEntered] = useState(false), reopen = useCallback(() => { setEntered(true); void refresh(); }, [refresh]);
   if (shut !== null) return <LockScreen name={shut} onOpen={reopen} />;
   if (err) return <div className="mx-auto max-w-md p-6"><Notice tone="bad">{err}</Notice></div>;
   if (!v) return <div className="desk grid min-h-dvh content-start gap-4 bg-frame p-5 [&>*]:opacity-15" aria-busy="true" aria-label="Loading"><div className="skeleton h-14" /><div className="skeleton h-40" /><div className="skeleton h-72" /></div>;
   if (!v.branches.length) return <div className="mx-auto max-w-md p-6"><Notice>Your account is not assigned to a branch. Ask the owner to add one.</Notice></div>;
-  return <MotionConfig reducedMotion="user"><Ctx value={v}>{children}<Toaster position="top-center" theme={theme as "light"} richColors closeButton /></Ctx></MotionConfig>;
+  return <MotionConfig reducedMotion="user"><Ctx value={v}>{children}{entered && <div aria-hidden="true" className="auth-veil" onAnimationEnd={() => setEntered(false)} />}<Toaster position="top-center" theme={theme as "light"} richColors closeButton /></Ctx></MotionConfig>;
 }
