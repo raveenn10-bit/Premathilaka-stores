@@ -24,6 +24,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   if (!r.ok) {
     const e = data?.error;
     if (r.status === 401 && e?.code === "SIGN_IN" && !path.startsWith("/customer") && !path.startsWith("/auth")) location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
+    if (r.status === 423 && typeof window !== "undefined") window.dispatchEvent(new Event("ps-locked"));
     throw new ApiError(e?.code ?? "SERVER_ERROR", e?.message ?? "Something went wrong.", r.status, e?.detail);
   }
   return data as T;

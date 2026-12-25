@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { PinPad } from "./pin";
 import { Button, Field, Input, Notice } from "@/components/ui";
 import { api, type ApiError } from "@/lib/client";
 
@@ -10,11 +11,12 @@ function useSubmit(fn: (v: Record<string, string>) => Promise<void>) {
   return { busy, err: err && <Notice tone="bad">{err}</Notice>, submit: async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; setBusy(true); setErr(""); try { await fn(v); } catch (x) { setErr((x as ApiError).message); } setBusy(false); } };
 }
 export function Login() {
-  const sp = useSearchParams(), [change, setChange] = useState(sp.get("change") === "1"), [cur, setCur] = useState("");
+  const sp = useSearchParams(), [change, setChange] = useState(sp.get("change") === "1"), [cur, setCur] = useState(""), [offer, setOffer] = useState(""), [pin1, setPin1] = useState(""), [pinErr, setPinErr] = useState("");
   const go = () => { const n = sp.get("next") ?? "/admin"; location.href = /^\/(admin|pos)(\/|$)/.test(n) ? n : "/admin"; };
   useEffect(() => { api("/auth/setup").then((r) => { if (r.needed) location.replace("/setup"); }).catch(() => {}); }, []);
-  const a = useSubmit(async (v) => { const r = await api("/auth/login", { body: v }); if (r.must_change_password) { setCur(v.password); setChange(true); } else go(); });
-  const b = useSubmit(async (v) => { if (v.next !== v.again) throw new Error("The two passwords do not match."); await api("/auth/password", { body: { current: cur || v.current, next: v.next } }); go(); });
+  const a = useSubmit(async (v) => { const r = await api("/auth/login", { body: v }); if (r.must_change_password) { setCur(v.password); setChange(true); } else if (!r.has_pin) setOffer(v.password); else go(); });
+  const b = useSubmit(async (v) => { if (v.next !== v.again) throw new Error("The two passwords do not match."); await api("/auth/password", { body: { current: cur || v.current, next: v.next } }); setChange(false); setOffer(v.next); });
+  if (offer) return <Frame title="Set a quick PIN"><p className="mb-6 text-soft">Choose 4 digits. Next time, this device opens with the PIN instead of your password.</p>{pinErr && <div role="alert" className="mb-5"><Notice tone="bad">{pinErr}</Notice></div>}<PinPad key={pin1} label={pin1 ? "Type it again" : "New 4-digit PIN"} onPin={async (p) => { setPinErr(""); if (!pin1) { setPin1(p); return null; } if (p !== pin1) { setPin1(""); setPinErr("The two PINs are not the same. Start again."); return null; } try { await api("/auth/pin", { body: { password: offer, pin: p } }); go(); return null; } catch (x) { setPin1(""); setPinErr((x as ApiError).message); return null; } }} /><Button variant="ghost" className="mx-auto mt-4 flex" onClick={go}>Not now</Button></Frame>;
   if (change) return <Frame title="Choose your password"><form key="c" onSubmit={b.submit} className="grid gap-4">{b.err}{!cur && <Field label="Current password">{(id) => <Input id={id} name="current" type="password" autoComplete="current-password" required />}</Field>}<Field label="New password" hint="At least 10 characters">{(id) => <Input id={id} name="next" type="password" autoComplete="new-password" minLength={10} required />}</Field><Field label="New password again">{(id) => <Input id={id} name="again" type="password" autoComplete="new-password" required />}</Field><Button type="submit" size="lg" busy={b.busy}>Save password</Button></form></Frame>;
   return <Frame title="Staff sign in"><form key="l" onSubmit={a.submit} className="grid gap-4">{a.err}<Field label="Username">{(id) => <Input id={id} name="username" autoComplete="username" autoCapitalize="none" required />}</Field><Field label="Password">{(id) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}</Field><Button type="submit" size="lg" busy={a.busy}>Sign in</Button></form></Frame>;
 }

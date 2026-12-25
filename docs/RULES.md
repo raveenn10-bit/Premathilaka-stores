@@ -23,3 +23,5 @@
 **Offline.** The current bill stays on the phone, but nothing is sold, queued or sent later without a connection.
 
 **Supervisor approval.** A supervisor signs in for that one action. It covers discounts above the limit, custom and wholesale prices, credit and refunds.
+
+**Quick PIN.** Staff can set a 4-digit PIN. It only reopens a session that began with a password on that device; it can never sign in on a new device. With a PIN set, a device locks after 10 minutes without use (30 on the server) and stays known for 7 days. Five wrong PINs end the session and the password is needed. Resetting someone's password removes their PIN.

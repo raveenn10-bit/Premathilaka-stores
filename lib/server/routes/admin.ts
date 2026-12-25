@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { can, checkPassword, clearLimit, cookie, createSession, hashSecret, rateLimit, readCookie, rolesList, sameBytes, sessionUser, sha256, STAFF_COOKIE, verifySecret } from "../auth";
+import { can, checkPassword, clearLimit, cookie, createSession, hashSecret, lock, needUser, rateLimit, readCookie, rolesList, sameBytes, sha256, STAFF_COOKIE, unlock, verifySecret } from "../auth";
 import { all, bindings, first, insert, insertMany, now, run, setting, stmt, today, tx, uid, update, type Row } from "../db";
 import { putMedia } from "../media";
 import { AppError, bad, conflict, notFound } from "../error";
@@ -9,6 +9,7 @@ import { cashMove, openSession } from "./sales";
 
 const zPass = z.string().min(10, "Use at least 10 characters").max(200);
 const zUser = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,40}$/, "Use 3-40 letters, numbers, dots or dashes");
+const zQuick = z.string().regex(/^\d{4}$/, "PIN must be 4 digits").refine((p) => !/^(\d)\1{3}$/.test(p) && !"01234567890".includes(p) && !"09876543210".includes(p), "Choose a PIN that is harder to guess");
 const secure = (u: URL) => u.protocol === "https:";
 const E164 = z.string().trim().regex(/^\+?[\d ]{7,20}$/, "Enter a phone number").nullish().or(z.literal("")).transform((v) => v || null);
 
@@ -41,7 +42,7 @@ export const adminRoutes = [
     await clearLimit(k);
     const s = await createSession(u.id, c.req.headers);
     await insert("audit_logs", { at: now(), user_id: u.id, user_name: u.name, branch_id: null, action: "auth.login", entity: "user", entity_id: u.id, detail: null, ip: c.ip }).run();
-    return json({ must_change_password: !!u.must_change_password }, 200, { "set-cookie": cookie(STAFF_COOKIE, s.token, s.maxAge, secure(c.url)) });
+    return json({ must_change_password: !!u.must_change_password, has_pin: u.has_pin }, 200, { "set-cookie": cookie(STAFF_COOKIE, s.token, s.maxAge, secure(c.url)) });
   }),
   route("POST", "/auth/logout", "public", async (c) => {
     const t = readCookie(c.req.headers, STAFF_COOKIE);
@@ -49,8 +50,7 @@ export const adminRoutes = [
     return json({ ok: true }, 200, { "set-cookie": cookie(STAFF_COOKIE, "", 0, secure(c.url)) });
   }),
   route("GET", "/auth/me", "public", async (c) => {
-    const u = await sessionUser(c.req.headers);
-    if (!u) throw new AppError(401, "SIGN_IN", "Please sign in.");
+    const u = await needUser(c.req.headers);
     return { user: u, branches: await all(`SELECT id,code,name FROM branches WHERE id IN (${marks(u.branches.length)}) ORDER BY code`, ...u.branches), business: await setting("business"), receipt: await setting("receipt"), tax: await setting("tax"), demo: !!(await first("SELECT EXISTS(SELECT 1 FROM stock_lots WHERE source='demo') OR EXISTS(SELECT 1 FROM sales WHERE id LIKE 'demo-%') d"))?.d };
   }),
   route("POST", "/auth/password", "staff", z.object({ current: z.string().min(1), next: zPass }), async (c) => {
@@ -60,6 +60,24 @@ export const adminRoutes = [
     if (c.body.current === c.body.next) throw bad("Choose a different password.");
     const keep = await sha256(readCookie(c.req.headers, STAFF_COOKIE)!);
     await tx([update("users", c.user.id, { password_hash: await hashSecret(c.body.next), must_change_password: 0 }), stmt("DELETE FROM sessions WHERE user_id=? AND token_hash<>?", c.user.id, keep), c.audit("auth.password", "user", c.user.id)]);
+  }),
+  route("POST", "/auth/pin", "staff", z.object({ password: z.string().min(1).max(200), pin: zQuick.nullable() }), async (c) => {
+    await rateLimit(`pw:${c.user.id}`, 8, 900);
+    const r = await first("SELECT password_hash FROM users WHERE id=?", c.user.id);
+    if (!(await verifySecret(c.body.password, r!.password_hash))) throw bad("Password is not correct.");
+    await tx([update("users", c.user.id, { pin_hash: c.body.pin ? await hashSecret(c.body.pin) : null }), stmt("UPDATE sessions SET locked_at=NULL,pin_fails=0 WHERE user_id=?", c.user.id), c.audit(c.body.pin ? "auth.pin_set" : "auth.pin_removed", "user", c.user.id)]);
+    return { ok: true };
+  }),
+  route("POST", "/auth/lock", "staff", async (c) => {
+    if (!c.user.has_pin) throw bad("Set a PIN first.");
+    await lock(c.req.headers); return { ok: true };
+  }),
+  route("POST", "/auth/unlock", "public", z.object({ pin: z.string().regex(/^\d{4}$/, "PIN is 4 digits") }), async (c) => {
+    const { user, left } = await unlock(c.req.headers, c.body.pin);
+    if (left === null) return { ok: true };
+    if (left > 0) throw new AppError(422, "BAD_PIN", `Wrong PIN. ${left} ${left === 1 ? "try" : "tries"} left.`);
+    await insert("audit_logs", { at: now(), user_id: user.id, user_name: user.name, branch_id: null, action: "auth.pin_blocked", entity: "user", entity_id: user.id, detail: null, ip: c.ip }).run();
+    throw new AppError(401, "PIN_BLOCKED", "Too many wrong PINs. Sign in with your password.");
   }),
 
   route("GET", "/staff", "staff.manage", async () => ({ roles: await rolesList(), users: (await all("SELECT u.id,u.username,u.name,u.role_id,u.is_active,u.must_change_password,u.last_login_at,r.name role_name,r.rank,(SELECT json_group_array(branch_id) FROM user_branches b WHERE b.user_id=u.id) branches FROM users u JOIN roles r ON r.id=u.role_id ORDER BY u.name")).map((u) => ({ ...u, branches: JSON.parse(u.branches) })) })),
@@ -73,7 +91,7 @@ export const adminRoutes = [
     if (!role.permissions.includes('"*"') && !branches.length) throw bad("Choose at least one branch.");
     if (m === "POST" && !password) throw bad("Set a temporary password.");
     const row: Row = { ...r };
-    if (password) Object.assign(row, { password_hash: await hashSecret(password), must_change_password: id === c.user.id ? 0 : 1 });
+    if (password) Object.assign(row, { password_hash: await hashSecret(password), pin_hash: null, must_change_password: id === c.user.id ? 0 : 1 });
     await tx([m === "POST" ? insert("users", { id, ...row, created_at: now() }) : update("users", id, row), stmt("DELETE FROM user_branches WHERE user_id=?", id), insertMany("user_branches", branches.map((b) => ({ user_id: id, branch_id: b }))),
       m === "PATCH" && id !== c.user.id ? stmt("DELETE FROM sessions WHERE user_id=?", id) : null, c.audit("staff.save", "user", id, { role: r.role_id, branches, is_active: r.is_active, password_reset: !!password })]);
     return { id };

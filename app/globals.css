@@ -137,6 +137,8 @@
 @keyframes scanline { from { top: 12%; } to { top: 88%; } }
 .scan-hit { animation: scanhit 0.5s ease-out; }
 @keyframes scanhit { from { background: rgb(76 165 42 / 0.55); border-color: #7be05a; } }
+.pin-no { animation: pin-no 0.3s ease-out; }
+@keyframes pin-no { 25% { translate: -8px 0; } 50% { translate: 7px 0; } 75% { translate: -4px 0; } }
 .site main { overflow-x: clip; }
 .page-in { animation: rise 0.28s ease-out; }
 .print-root { display: none; }

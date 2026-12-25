@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { can, checkPassword, rateLimit, sessionCustomer, sessionUser, type User } from "./auth";
+import { can, checkPassword, rateLimit, needUser, sessionCustomer, type User } from "./auth";
 import { insert, now, type Row } from "./db";
 import { AppError, translate } from "./error";
 
@@ -63,8 +63,7 @@ export async function dispatch(req: Request, routes: Route[]): Promise<Response>
       if (!c) throw new AppError(401, "SIGN_IN", "Please sign in.");
       customer = c;
     } else if (found.auth !== "public") {
-      const u = await sessionUser(req.headers);
-      if (!u) throw new AppError(401, "SIGN_IN", "Your session has ended. Please sign in.");
+      const u = await needUser(req.headers);
       if (u.must_change_password && !found.p.startsWith("/auth/")) throw new AppError(403, "CHANGE_PASSWORD", "Set a new password to continue.");
       if (found.auth !== "staff" && !found.auth.split("|").some((p) => can(u, p))) throw new AppError(403, "FORBIDDEN", "You don't have permission to do this.");
       user = u;

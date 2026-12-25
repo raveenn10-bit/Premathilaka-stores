@@ -1,5 +1,5 @@
 "use client";
-import { Banknote, Camera, CreditCard, Landmark, LayoutDashboard, Minus, Package, PauseCircle, Plus, ScanBarcode, Search, ShoppingCart, Trash2, UserPlus, UserRound, WifiOff, X, HandCoins } from "lucide-react";
+import { Banknote, Camera, CreditCard, Landmark, LayoutDashboard, Lock, Minus, Package, PauseCircle, Plus, ScanBarcode, Search, ShoppingCart, Trash2, UserPlus, UserRound, WifiOff, X, HandCoins } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -81,7 +81,7 @@ export function Till() {
       {s.can("pos.discount") && <button type="button" className="flex min-h-11 w-full items-center justify-between text-left" disabled={cart.sent} onClick={() => setView("disc")}><span className="font-semibold text-brand underline underline-offset-4">Bill discount</span><span className="num">{cart.disc ? `-${amount(cart.disc)}` : "None"}</span></button>}
       <Button size="lg" variant="accent" className="min-h-15 w-full justify-between text-xl" onClick={pay}><span>Pay</span><span className="num">{money(total)}</span></Button></div>}</>;
 
-  return <div className="desk flex h-dvh flex-col bg-frame"><header className="flex min-h-16 items-center gap-1.5 px-2 text-white sm:gap-2 sm:px-4"><span className="mr-3 hidden min-w-0 lg:block"><Brand name={s.business.name ?? ""} /></span><Button asChild variant="ghost" size="icon" className="text-white hover:bg-white/10"><Link href={s.can("reports.view") ? "/admin" : "/admin/sales"} aria-label="Management"><LayoutDashboard className="size-5" /></Link></Button>
+  return <div className="desk flex h-dvh flex-col bg-frame"><header className="flex min-h-16 items-center gap-1.5 px-2 text-white sm:gap-2 sm:px-4"><span className="mr-3 hidden min-w-0 lg:block"><Brand name={s.business.name ?? ""} /></span><Button asChild variant="ghost" size="icon" className="text-white hover:bg-white/10"><Link href={s.can("reports.view") ? "/admin" : "/admin/sales"} aria-label="Management"><LayoutDashboard className="size-5" /></Link></Button>{s.user.has_pin && <Button variant="ghost" size="icon" className="text-white hover:bg-white/10" onClick={() => void s.lock()} aria-label="Lock"><Lock className="size-5" /></Button>}
         {s.branches.length > 1 ? <select aria-label="Branch" value={s.branch} onChange={(e) => s.setBranch(e.target.value)} className="min-h-11 min-w-0 flex-1 truncate rounded-xl bg-white/10 px-3 font-semibold lg:mr-auto lg:max-w-60 [&>option]:text-black">{s.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select> : <p className="min-w-0 flex-1 truncate font-semibold lg:mr-auto">{s.branches[0].name}</p>}
         {s.demo && <span className="rounded-lg border border-turmeric px-2 py-1 text-xs font-bold text-turmeric">DEMO</span>}
         {!s.online && <span role="status" className="flex items-center gap-1 rounded bg-[#b3341c] px-2 py-1 text-sm font-semibold"><WifiOff className="size-4" />Offline</span>}
