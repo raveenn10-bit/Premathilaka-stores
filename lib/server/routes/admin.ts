@@ -7,7 +7,8 @@ import { zBool, json, marks, route, zCents, zDate, zId, zKey, zOpt } from "../ht
 import { readImage } from "./catalog";
 import { cashMove, openSession } from "./sales";
 
-const zPass = z.string().min(10, "Use at least 10 characters").max(200);
+const COMMON = /^(password|premathilaka|qwerty|admin|welcome|iloveyou|letmein|abc123|srilanka)[\d!@#$.\-_]*$/i;
+const zPass = z.string().min(10, "Use at least 10 characters").max(200).refine((p) => !COMMON.test(p) && !/^\d+$/.test(p) && new Set(p).size > 4, "This password is too easy to guess. Mix words and numbers.");
 const zUser = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,40}$/, "Use 3-40 letters, numbers, dots or dashes");
 const zQuick = z.string().regex(/^\d{4}$/, "PIN must be 4 digits").refine((p) => !/^(\d)\1{3}$/.test(p) && !"01234567890".includes(p) && !"09876543210".includes(p), "Choose a PIN that is harder to guess");
 const secure = (u: URL) => u.protocol === "https:";
@@ -37,9 +38,11 @@ export const adminRoutes = [
   route("POST", "/auth/login", "public", z.object({ username: z.string().trim().min(1).max(60), password: z.string().min(1).max(200) }), async (c) => {
     const k = `login:${c.body.username.toLowerCase()}:${c.ip}`;
     await rateLimit(`login-ip:${c.ip}`, 40, 900); await rateLimit(k, 6, 900);
+    // Also counted per name alone, so guesses spread over many addresses are stopped too.
+    await rateLimit(`login-user:${c.body.username.toLowerCase()}`, 60, 3600);
     const u = await checkPassword(c.body.username, c.body.password);
     if (!u) { await c.audit("auth.failed", "user", undefined, { username: c.body.username }).run(); throw new AppError(401, "BAD_LOGIN", "Username or password is not correct."); }
-    await clearLimit(k);
+    await clearLimit(k); await clearLimit(`login-user:${c.body.username.toLowerCase()}`);
     const s = await createSession(u.id, c.req.headers);
     await insert("audit_logs", { at: now(), user_id: u.id, user_name: u.name, branch_id: null, action: "auth.login", entity: "user", entity_id: u.id, detail: null, ip: c.ip }).run();
     return json({ must_change_password: !!u.must_change_password, has_pin: u.has_pin }, 200, { "set-cookie": cookie(STAFF_COOKIE, s.token, s.maxAge, secure(c.url)) });

@@ -50,8 +50,9 @@ export const can = (u: Pick<User, "permissions">, perm: string) => u.permissions
 
 const SESSION_HOURS = 12, IDLE_MINUTES = 120, LOCK_MINUTES = 30, DEVICE_HOURS = 168, PIN_TRIES = 5;
 export const STAFF_COOKIE = "ps_staff", CUSTOMER_COOKIE = "ps_customer";
+// The staff cookie is never sent when another website starts the request.
 export const cookie = (name: string, value: string, maxAge: number, secure: boolean) =>
-  `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+  `${name}=${value}; Path=/; HttpOnly; SameSite=${name === STAFF_COOKIE ? "Strict" : "Lax"}; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 export const readCookie = (h: Headers, name: string) =>
   h.get("cookie")?.split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;
 

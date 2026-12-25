@@ -16,5 +16,14 @@
   ],
   // Photos are kept in D1. To use R2 instead, enable it on the account, create the bucket and add:
   // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "premathilaka-media" }],
-  "observability": { "enabled": true }
+  // Web addresses are logged without their query, which can hold a phone number or a name.
+  "observability": { "enabled": true, "redact_query_string": true },
+  // Older builds stay unreachable. They would otherwise answer on their own address with the live database.
+  "workers_dev": true,
+  "preview_urls": false,
+  // Per visitor address, each minute. The finer limits for sign-in are kept in the database.
+  "ratelimits": [
+    { "name": "API_LIMIT", "namespace_id": "4101", "simple": { "limit": 600, "period": 60 } },
+    { "name": "SIGN_LIMIT", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } }
+  ]
 }

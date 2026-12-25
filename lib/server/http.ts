@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { can, checkPassword, rateLimit, needUser, sessionCustomer, type User } from "./auth";
-import { insert, now, type Row } from "./db";
+import { bindings, insert, now, type Row } from "./db";
 import { AppError, translate } from "./error";
 
 export interface Ctx<B = Row> {
@@ -22,7 +22,8 @@ export function route(m: string, p: string, auth: Route["auth"], a: any, b?: any
   return b ? { m, p, auth, body: a, h: b } : { m, p, auth, h: a };
 }
 
-const noStore = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
+const noStore = { "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex", "cross-origin-resource-policy": "same-origin" };
+const MAX_JSON = 5_000_000, SIGN = /^\/(auth\/(login|unlock|setup|password|pin)|customer\/(login|pin))$/;
 export const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(data ?? { ok: true }), { status, headers: { "content-type": "application/json; charset=utf-8", ...noStore, ...headers } });
 
@@ -31,7 +32,7 @@ function match(pattern: string, path: string) {
   if (a.length !== b.length) return null;
   const params: Record<string, string> = {};
   for (let i = 0; i < a.length; i++) {
-    if (a[i][0] === ":") params[a[i].slice(1)] = decodeURIComponent(b[i]);
+    if (a[i][0] === ":") { try { params[a[i].slice(1)] = decodeURIComponent(b[i]); } catch { return null; } }
     else if (a[i] !== b[i]) return null;
   }
   return params;
@@ -41,6 +42,8 @@ export async function dispatch(req: Request, routes: Route[]): Promise<Response>
   try {
     const url = new URL(req.url);
     const path = url.pathname.replace(/^\/api/, "") || "/";
+    const from = req.headers.get("cf-connecting-ip") ?? "local", b = bindings();
+    for (const gate of [b.API_LIMIT, req.method === "POST" && SIGN.test(path) ? b.SIGN_LIMIT : undefined]) if (gate && !(await gate.limit({ key: from })).success) throw new AppError(429, "RATE_LIMITED", "Too many requests. Wait a minute and try again.");
     let found: Route | undefined, params: Record<string, string> = {};
     for (const r of routes) {
       if (r.m !== req.method) continue;
@@ -72,14 +75,18 @@ export async function dispatch(req: Request, routes: Route[]): Promise<Response>
     let body: unknown = {};
     if (found.body) {
       if (!req.headers.get("content-type")?.includes("application/json")) throw new AppError(415, "JSON_ONLY", "Send JSON.");
-      const parsed = found.body.safeParse(await req.json().catch(() => null));
+      if (Number(req.headers.get("content-length") ?? 0) > MAX_JSON) throw new AppError(413, "TOO_LARGE", "That is too much data for one request.");
+      const text = await req.text();
+      if (text.length > MAX_JSON) throw new AppError(413, "TOO_LARGE", "That is too much data for one request.");
+      let sent: unknown = null; try { sent = JSON.parse(text); } catch { /* refused by the schema */ }
+      const parsed = found.body.safeParse(sent);
       if (!parsed.success) {
         const i = parsed.error.issues[0];
         throw new AppError(422, "INVALID", `${i.path.length ? `${i.path.join(".")}: ` : ""}${i.message}`, parsed.error.issues.map((x) => ({ path: x.path.join("."), message: x.message })));
       }
       body = parsed.data;
     }
-    const ip = req.headers.get("cf-connecting-ip") ?? "local";
+    const ip = from;
     const named = () => req.headers.get("x-branch-id") || url.searchParams.get("branch");
     const allowed = (b: string) => { if (!user.branches.includes(b)) throw new AppError(403, "BRANCH_FORBIDDEN", "You don't have access to this branch."); return b; };
     const out = await found.h({

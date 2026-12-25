@@ -7,6 +7,8 @@ export interface Bindings {
   PAYGO_API_KEY?: string;
   PAYGO_WEBHOOK_SECRET?: string;
   PAYGO_MODE?: string;
+  API_LIMIT?: RateLimit;
+  SIGN_LIMIT?: RateLimit;
 }
 export const bindings = () => env as unknown as Bindings;
 
