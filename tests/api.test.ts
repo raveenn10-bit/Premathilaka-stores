@@ -70,6 +70,23 @@ test("products need a selling price and approval; MRP is never used as the price
   await owner.ok("PATCH", `/products/${ids.b}`, { name: "Beta", brand: "Test", pack_size: "1", retail_cents: 3333, packs: [] }); await owner.ok("POST", `/products/${ids.b}/review`, { decision: "approve" });
 });
 
+test("each shop can have its own price; empty means the normal price", async () => {
+  const at = async (c: Client, id: string) => { const d = await c.ok("GET", "/pos/catalogue"); return [...d.products, ...d.packs].find((x: J) => x.id === id).retail_cents; };
+  const put = (branch_id: string, item_id: string, retail_cents: number | null) => ({ items: [{ branch_id, item_id, retail_cents }] });
+  await inv.fails("FORBIDDEN", "PUT", "/branch-prices", put("br_2", ids.a, 9000)); await mgr.fails("FORBIDDEN", "PUT", "/branch-prices", put("br_2", ids.a, 9000));
+  await owner.fails("ABOVE_MRP", "PUT", "/branch-prices", put("br_2", ids.a, 10001)); await owner.fails("NOT_FOUND", "PUT", "/branch-prices", put("br_2", "nope", 100));
+  await owner.ok("PUT", "/branch-prices", { items: [{ branch_id: "br_2", item_id: ids.a, retail_cents: 8800 }, { branch_id: "br_2", item_id: ids.case, retail_cents: 90000 }] });
+  assert.deepEqual([await at(cash1, ids.a), await at(cash2, ids.a), await at(cash1, ids.case), await at(cash2, ids.case)], [9500, 8800, 100000, 90000]);
+  assert.deepEqual((await owner.ok("GET", "/branch-prices")).find((r: J) => r.item_id === ids.a).prices, { br_2: 8800 });
+  const p = await owner.ok("GET", `/products/${ids.a}`), packs = p.packs.map(({ id, label, units, barcode, retail_cents }: J) => ({ id, label, units, barcode, retail_cents })), full = { name: "Alpha", brand: "Test", pack_size: "1", barcode: "4006381333931", wholesale_cents: 8000, packs };
+  await owner.fails("ABOVE_MRP", "PATCH", `/products/${ids.a}`, { ...full, mrp_cents: 8700, retail_cents: 8600 });
+  // The sale itself charges the shop's price, not only the screen.
+  const d = await cash2.ok("POST", "/cash/open", { opening_cents: 0 }), r = await cash2.raw("POST", "/sales", bill({ items: [{ product_id: ids.a, qty_milli: 1000 }], expected_total_cents: 9500, payments: cash(9500) }));
+  assert.equal(r.data.error.code, "TOTAL_CHANGED"); assert.equal(r.data.error.detail.total_cents, 8800); assert.ok(d);
+  await owner.ok("PUT", "/branch-prices", { items: [{ branch_id: "br_2", item_id: ids.a, retail_cents: null }, { branch_id: "br_2", item_id: ids.case, retail_cents: null }] });
+  assert.equal(await at(cash2, ids.a), 9500);
+});
+
 test("purchasing: case cost, free units, supplier balance, no double posting", async () => {
   ids.sup = (await owner.ok("POST", "/suppliers", { name: "Test Supplier" })).id;
   const b = { idempotency_key: key(), supplier_id: ids.sup, supplier_invoice_no: "INV-1", invoice_date: day(), items: [

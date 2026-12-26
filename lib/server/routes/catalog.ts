@@ -51,6 +51,41 @@ export const catalogRoutes = [
       FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN suppliers s ON s.id=p.supplier_id ORDER BY p.name COLLATE NOCASE`);
     return hideCost(c.user, rows);
   }),
+  // One selling price per shop. No row means the shop uses the normal price.
+  route("GET", "/branch-prices", "products.view", async (c) => {
+    const [items, own] = await Promise.all([
+      all(`SELECT p.id item_id,p.id product_id,NULL pack_label,p.sku,p.name,p.brand,p.pack_size,p.barcode,p.category_id,p.mrp_cents,p.retail_cents,(SELECT r2_key FROM product_images i WHERE i.product_id=p.id AND i.status<>'rejected' ORDER BY i.status='approved' DESC,is_primary DESC LIMIT 1) image,0 units FROM products p WHERE p.status<>'rejected' AND p.retail_cents IS NOT NULL
+        UNION ALL SELECT k.id,p.id,k.label,p.sku,p.name,p.brand,p.pack_size,k.barcode,p.category_id,k.mrp_cents,k.retail_cents,NULL,k.units FROM product_packs k JOIN products p ON p.id=k.product_id WHERE p.status<>'rejected' AND k.is_active=1 AND k.retail_cents IS NOT NULL ORDER BY 5 COLLATE NOCASE,2,13`),
+      all("SELECT branch_id,item_id,retail_cents FROM branch_prices WHERE branch_id IN (SELECT value FROM json_each(?))", JSON.stringify(c.user.branches)),
+    ]);
+    const m = new Map<string, Record<string, number>>();
+    for (const o of own) m.set(o.item_id, { ...m.get(o.item_id), [o.branch_id]: o.retail_cents });
+    return items.map((i) => ({ ...i, prices: m.get(i.item_id) ?? {} }));
+  }),
+  route("PUT", "/branch-prices", "products.approve", z.object({ items: z.array(z.object({ branch_id: zId, item_id: zId, retail_cents: zCents.min(1).nullable() })).min(1).max(1500) }), async (c) => {
+    const list = c.body.items, ids = JSON.stringify([...new Set(list.map((i) => i.item_id))]);
+    if (list.some((i) => !c.user.branches.includes(i.branch_id))) throw new AppError(403, "FORBIDDEN", "You are not assigned to that branch.");
+    if (new Set(list.map((i) => `${i.branch_id}|${i.item_id}`)).size !== list.length) throw bad("The same price was sent twice.");
+    const [found, old] = await Promise.all([
+      all("SELECT id item_id,id product_id,NULL pack_id,name,mrp_cents FROM products WHERE id IN (SELECT value FROM json_each(?1)) UNION ALL SELECT k.id,k.product_id,k.id,p.name||' '||k.label,k.mrp_cents FROM product_packs k JOIN products p ON p.id=k.product_id WHERE k.id IN (SELECT value FROM json_each(?1))", ids),
+      all("SELECT branch_id,item_id,retail_cents FROM branch_prices WHERE item_id IN (SELECT value FROM json_each(?))", ids),
+    ]);
+    const by = new Map(found.map((f) => [f.item_id, f])), was = new Map(old.map((o) => [`${o.branch_id}|${o.item_id}`, o.retail_cents]));
+    const full = list.map((i) => {
+      const f = by.get(i.item_id);
+      if (!f) throw notFound("Product");
+      if (i.retail_cents != null && f.mrp_cents && i.retail_cents > f.mrp_cents) throw bad(`${f.name} cannot be sold above its MRP.`, "ABOVE_MRP");
+      return { ...i, product_id: f.product_id, pack_id: f.pack_id, from: was.get(`${i.branch_id}|${i.item_id}`) ?? null };
+    }).filter((i) => i.from !== i.retail_cents);
+    if (!full.length) return { changed: 0 };
+    const json = JSON.stringify(full);
+    await tx([
+      stmt("DELETE FROM branch_prices WHERE EXISTS (SELECT 1 FROM json_each(?) j WHERE j.value->>'branch_id'=branch_prices.branch_id AND j.value->>'item_id'=branch_prices.item_id)", json),
+      stmt("INSERT INTO branch_prices(branch_id,item_id,product_id,pack_id,retail_cents,updated_at) SELECT value->>'branch_id',value->>'item_id',value->>'product_id',value->>'pack_id',value->>'retail_cents',? FROM json_each(?) WHERE value->>'retail_cents' IS NOT NULL", now(), json),
+      ...c.user.branches.map((b) => { const l = full.filter((i) => i.branch_id === b); return l.length ? c.audit("price.branch", "branch", b, { count: l.length, prices: l.slice(0, 200).map((i) => ({ item: i.item_id, from: i.from, to: i.retail_cents })) }, b) : null; }),
+    ]);
+    return { changed: full.length };
+  }),
   route("GET", "/products/:id", "products.view", async (c) => {
     const p = await product(c.params.id);
     const [packs, images, stock] = await Promise.all([
@@ -74,6 +109,8 @@ export const catalogRoutes = [
     if (sku) set.sku = sku;
     if (!can(c.user, "cost.view")) delete set.ref_cost_e5;
     const oldPacks = await all("SELECT id,label,units,barcode,mrp_cents,retail_cents,wholesale_cents FROM product_packs WHERE product_id=? ORDER BY id", old.id);
+    const above = await first("SELECT b.name FROM branch_prices x JOIN branches b ON b.id=x.branch_id WHERE x.product_id=? AND x.retail_cents>(SELECT j.value->>'m' FROM json_each(?) j WHERE j.value->>'id'=x.item_id)", old.id, JSON.stringify([{ id: old.id, m: r.mrp_cents ?? null }, ...packs.map((p) => ({ id: p.id ?? "", m: p.mrp_cents ?? null }))]));
+    if (above) throw bad(`The price in ${above.name} is higher than this MRP. Lower it in Shop prices first.`, "ABOVE_MRP");
     const packKey = (l: Row[]) => JSON.stringify(l.map((p) => [p.id ?? null, p.label, p.units, p.barcode ?? null, p.mrp_cents ?? null, p.retail_cents ?? null, p.wholesale_cents ?? null]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
     const changed = SENSITIVE.filter((k) => (r[k] ?? null) !== (old[k] ?? null));
     const sensitive = changed.length > 0 || packKey(oldPacks) !== packKey(packs);

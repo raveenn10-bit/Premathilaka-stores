@@ -2,12 +2,13 @@
 import JsBarcode from "jsbarcode";
 import { Minus, Plus, Printer, ScanBarcode, Trash2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Page, Panel, ProductPicker, type Any } from "@/components/app/kit";
 import { Scanner } from "@/components/app/scanner";
 import { Button, Empty, Field, Input, Select, Switch } from "@/components/ui";
+import { useSession } from "@/components/app/session";
 import { useApi } from "@/lib/client";
 import { gtinOk } from "@/lib/identity";
 import { fromShopCode, sameCode, shopCode } from "@/lib/instore";
@@ -24,9 +25,11 @@ function Label({ p, w, h, price, last }: { p: Any; w: number; h: number; price: 
   return <div className="flex flex-col items-center justify-between overflow-hidden bg-white text-center text-black" style={{ width: `${w}mm`, height: `${h}mm`, padding: "1.2mm 1mm", breakAfter: last ? "page" : undefined, breakInside: "avoid", fontSize: h < 24 ? "6.5pt" : "7.5pt", lineHeight: 1.12 }}><b className="line-clamp-2 px-[1mm]">{full(p)}</b><svg ref={ref} preserveAspectRatio="none" style={{ width: "100%", maxWidth: "54mm", height: `${Math.min(16, h * 0.4)}mm` }} /><span className="flex w-full items-end justify-between px-[1.5mm]"><span className="num">{code}</span>{price && p.retail_cents && <b style={{ fontSize: h < 24 ? "8pt" : "9.5pt" }}>{money(p.retail_cents)}</b>}</span></div>;
 }
 function Labels() {
-  const sp = useSearchParams(), { data } = useApi<Any[]>("/products"), [rows, setRows] = useState<{ p: Any; n: string }[]>([]), [size, setSize] = useState(Object.keys(SIZES)[0]), [price, setPrice] = useState(true), [root, setRoot] = useState<HTMLElement | null>(null), [scan, setScan] = useState(false), [msg, setMsg] = useState(""), s = SIZES[size], want = sp.get("id"), done = useRef(false);
+  const sp = useSearchParams(), session = useSession(), list = useApi<Any[]>("/products"), own = useApi<Any[]>("/branch-prices"), data = useMemo(() => { if (!list.data || !own.data) return null; const m = new Map(own.data.map((r) => [r.item_id, r.prices[session.branch]])); return list.data.map((p): Any => ({ ...p, retail_cents: m.get(p.id) ?? p.retail_cents })); }, [list.data, own.data, session.branch]), [rows, setRows] = useState<{ p: Any; n: string }[]>([]), [size, setSize] = useState(Object.keys(SIZES)[0]), [price, setPrice] = useState(true), [root, setRoot] = useState<HTMLElement | null>(null), [scan, setScan] = useState(false), [msg, setMsg] = useState(""), s = SIZES[size], want = sp.get("id"), done = useRef(false);
   useEffect(() => { const d = document.createElement("div"); d.className = "print-root"; document.body.appendChild(d); setRoot(d); return () => { document.body.removeChild(d); }; }, []);
   useEffect(() => { const p = want && !done.current && data?.find((x) => x.id === want); if (p) { done.current = true; setRows([{ p, n: "1" }]); } }, [data, want]);
+  // Switching shop reprices labels already in the list.
+  useEffect(() => { if (data) setRows((l) => l.map((r) => ({ ...r, p: data.find((x) => x.id === r.p.id) ?? r.p }))); }, [data]);
   const add = (p: Any) => setRows((l) => (l.some((r) => r.p.id === p.id) ? l.map((r) => (r.p.id === p.id ? { ...r, n: String(Math.min(999, (Number(r.n) || 0) + 1)) } : r)) : [...l, { p, n: "1" }]));
   const set = (i: number, n: string) => setRows((l) => l.map((x, j) => (i === j ? { ...x, n } : x)));
   const all = rows.flatMap((r) => Array.from({ length: Number(r.n) || 0 }, () => r.p)), per = s.sheet ? s.sheet[0] * s.sheet[1] : 1, pages = s.sheet ? Array.from({ length: Math.ceil(all.length / per) }, (_, i) => all.slice(i * per, (i + 1) * per)) : [], none = data?.filter((p) => p.is_active && !p.barcode) ?? [];

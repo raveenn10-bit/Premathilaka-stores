@@ -60,8 +60,8 @@ async function createSale(c: Ctx<z.output<typeof saleSchema>>, attempt = 0): Pro
   const session = await openSession(c.user.id, branch);
   const ids = JSON.stringify([...new Set(b.items.map((i) => i.product_id))]);
   const [products, packs, promos, pos, tax, br] = await Promise.all([
-    all("SELECT id,name,name_si,retail_cents,wholesale_cents,mrp_cents,status,is_active,uom FROM products WHERE id IN (SELECT value FROM json_each(?))", ids),
-    all("SELECT * FROM product_packs WHERE is_active=1 AND product_id IN (SELECT value FROM json_each(?))", ids),
+    all("SELECT p.id,p.name,p.name_si,COALESCE((SELECT x.retail_cents FROM branch_prices x WHERE x.branch_id=? AND x.item_id=p.id),p.retail_cents) retail_cents,p.wholesale_cents,p.mrp_cents,p.status,p.is_active,p.uom FROM products p WHERE p.id IN (SELECT value FROM json_each(?))", branch, ids),
+    all("SELECT k.id,k.product_id,k.label,k.units,k.mrp_cents,k.wholesale_cents,COALESCE((SELECT x.retail_cents FROM branch_prices x WHERE x.branch_id=? AND x.item_id=k.id),k.retail_cents) retail_cents FROM product_packs k WHERE k.is_active=1 AND k.product_id IN (SELECT value FROM json_each(?))", branch, ids),
     all("SELECT * FROM promotions WHERE is_approved=1 AND starts_on<=? AND ends_on>=? AND (branch_id IS NULL OR branch_id=?) AND product_id IN (SELECT value FROM json_each(?))", day, day, branch, ids),
     setting("pos"), setting("tax"), first("SELECT invoice_prefix FROM branches WHERE id=?", branch),
   ]);
@@ -279,11 +279,11 @@ async function refund(c: Ctx<z.output<typeof refundSchema>>) {
 const posCatalogue = route("GET", "/pos/catalogue", "pos.sell", async (c) => {
   const branch = c.branch(), day = today();
   const [products, packs, categories, promos, pos, loyalty, session, tax] = await Promise.all([
-    all(`SELECT p.id,p.sku,p.name,p.name_si,p.brand,p.pack_size,p.barcode,p.uom,p.category_id,p.mrp_cents,p.retail_cents,p.wholesale_cents,p.quick_add,
+    all(`SELECT p.id,p.sku,p.name,p.name_si,p.brand,p.pack_size,p.barcode,p.uom,p.category_id,p.mrp_cents,COALESCE((SELECT x.retail_cents FROM branch_prices x WHERE x.branch_id=? AND x.item_id=p.id),p.retail_cents) retail_cents,p.wholesale_cents,p.quick_add,
       COALESCE((SELECT SUM(l.qty_milli) FROM stock_lots l WHERE l.branch_id=? AND l.product_id=p.id AND l.qty_milli>0 AND (l.expiry IS NULL OR l.expiry>=?)),0) stock_milli,
       (SELECT r2_key FROM product_images i WHERE i.product_id=p.id AND i.status<>'rejected' ORDER BY i.status='approved' DESC,is_primary DESC LIMIT 1) image
-      FROM products p WHERE p.is_active=1 AND p.status='approved' ORDER BY p.name`, branch, day),
-    all("SELECT k.id,k.product_id,k.label,k.units,k.barcode,k.mrp_cents,k.retail_cents,k.wholesale_cents FROM product_packs k JOIN products p ON p.id=k.product_id WHERE k.is_active=1 AND p.is_active=1"),
+      FROM products p WHERE p.is_active=1 AND p.status='approved' ORDER BY p.name`, branch, branch, day),
+    all("SELECT k.id,k.product_id,k.label,k.units,k.barcode,k.mrp_cents,COALESCE((SELECT x.retail_cents FROM branch_prices x WHERE x.branch_id=? AND x.item_id=k.id),k.retail_cents) retail_cents,k.wholesale_cents FROM product_packs k JOIN products p ON p.id=k.product_id WHERE k.is_active=1 AND p.is_active=1", branch),
     all("SELECT id,name,name_si,icon FROM categories WHERE is_active=1 ORDER BY sort"),
     all("SELECT product_id,price_cents,name FROM promotions WHERE is_approved=1 AND price_cents IS NOT NULL AND starts_on<=? AND ends_on>=? AND (branch_id IS NULL OR branch_id=?)", day, day, branch),
     setting("pos"), loyaltyRule(), first("SELECT id,opened_at,opening_cents FROM cash_sessions WHERE user_id=? AND branch_id=? AND closed_at IS NULL", c.user.id, branch), setting("tax"),
